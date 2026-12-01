@@ -315,17 +315,30 @@ services:
       # chart by the workbook it links to, so the MPO_* workbook ids must stay
       # PROD's whenever the MPO deck ids are PROD's. EOM_SLIDES_TEMPLATE_ID stays
       # unset so the EOM deck keeps falling back to SLIDES_TEMPLATE_ID.
-      SLIDES_TEMPLATE_ID: 1cQEaxX_BpdnOh_gJqcFWnP2iiGEI0VZy-S611hKLsEU
-      SHEETS_TEMPLATE_ID: 1_K-dRVVaGL1bqooih72KYqnIF8pbIm9OiCwA3EAZvug
-      EOM_SHEETS_TEMPLATE_ID: 1EAPrRkSSEfenXEYpIrvlg0KUwDxcj7LbRI7VhNZI4VQ
-      MPO_EOC_SLIDES_TEMPLATE_ID: 1gpRWg8W9EN_qmb3T_x8TpdxwQxSCyHxns5UYsFpsPgw
-      MPO_EOM_SLIDES_TEMPLATE_ID: 1yx6Y9KhBG8T0Qxso7AziLTOXw-5VX6XtLuk8Knh_Rsw
+      # Standard deck: PROD copy of the MPM_037 deck (DEV uses its DEV copy).
+      SLIDES_TEMPLATE_ID: 1MNq7jenJ3LLbHCqgQDU0HAfmr_s9EvS_M6Eq-KIiFUY
+      # 2026-12-01: sheets and MPO decks are PROD copies of the DEV templates
+      # (EOC new design with Cross-Channel Summary, EOM pacing redesign, Clicks).
+      SHEETS_TEMPLATE_ID: 1-KW2N3ZtGd_rpdTiimCtb-KRMi3IwJeAKeItxdO8q_s
+      EOM_SHEETS_TEMPLATE_ID: 1-8EacYU60SmCPnhT-FvhZju342m40WcPTljf8nyd4H8
+      MPO_EOC_SLIDES_TEMPLATE_ID: 1n5wge7dmPjqOXDLCnCA91wa6Mz2p8qPGdt0cuyoGCG0
+      # The new-design EOC deck has no PLATFORMS / "Our results" slides.
+      MPO_EOC_SUMMARY_TABLE_OBJECT_ID_1: ""
+      MPO_EOC_SUMMARY_TABLE_OBJECT_ID_2: ""
+      MPO_EOC_SUMMARY_TABLE_OBJECT_ID_3: ""
+      MPO_EOC_SUMMARY_TABLE_OBJECT_ID_4: ""
+      MPO_EOC_RESULTS_SLIDE_OBJECT_ID_1: ""
+      MPO_EOC_RESULTS_SLIDE_OBJECT_ID_2: ""
+      MPO_EOC_RESULTS_SLIDE_OBJECT_ID_3: ""
+      MPO_EOC_RESULTS_SLIDE_OBJECT_ID_4: ""
+      MPO_EOM_SLIDES_TEMPLATE_ID: 1ngOkiIzo3ulGn2ZTTGVrsa62bOxnWDqoxQIxczasWPA
       MPO_DAILY_CHART_TEMPLATE_SHEET_ID: 1a2uUTv1x705WDyVftsCZscfQJYnXU2UZq556YNZP8TI
       MPO_MONTHLY_CHART_TEMPLATE_SHEET_ID: 1JXz3eVd8v3WxOpY_tlhG9DMSoobtHTDPSE0Ab4ef_Lw
       MPO_DIST_CHART_TEMPLATE_SHEET_ID: 19tMzIcPqwlJBPQLF0nge_XN3sZVzuAQq6LDQtIJ6VUQ
       MPO_BREAKDOWN_AUD_SOURCE_SHEET_ID: 1YDcoOA5nhpKNrmfJ47U6nYVc9U-MA6AdpbgQEe6qJ-c
       MPO_BREAKDOWN_AUD_SEG_SOURCE_SHEET_ID: 12FcLOEGGcbW4ZyQVyUN7gaH7kwjd-yug9i1oQZ8YsE4
       MPO_BREAKDOWN_DEV_SOURCE_SHEET_ID: 1BEd8pQTaQAp9RODnZ50YdffMmHTvhQJvM3QPsrh3ni4
+      MPO_BREAKDOWN_AUD_GEN_SOURCE_SHEET_ID: 1ogeIh6Sb1p3daF2hnJh4avVA_Hu6OPs1ngtG6jVKilY
       # ── Standard deck chart workbooks ────────────────────────────────────
       # The PROD Template copy's linked charts were relinked to PROD's own copies
       # of their source workbooks (PROD/Templates/Template charts, folder
