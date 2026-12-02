@@ -49,7 +49,13 @@ source:
   # range mounts HUB_ASSERTION_SECRET from Presentation builder's PROD secret,
   # the key the Hub signs its Presentations calls with. Verified on DEV first.
   # The key must exist in that AWS secret before this syncs.
-  presentationBuilderChartRevision: "eaf1cff81aa37be00ab30bea77ad95b90eb3e851"
+  #
+  # Raised 2026-12-02 from eaf1cff to 42da096, as on DEV since 2026-11-23: the
+  # only chart change in that range opens the internal Hub port (5001, Service
+  # 8081) and sets HUB_INTERNAL_PORT, so the builder accepts the Hub's assertion
+  # on that port only. Moves together with the Hub's PRESENTATIONS_BASE_URL
+  # below; the PROD image 1.0.0-b868abd6e9de already carries 6b38e31.
+  presentationBuilderChartRevision: "42da0968ea922e0913c53378958393d7f5fe6036"
   # Written by the Presentation Builder's production release. Never read while
   # services.presentationBuilderApi.enabled is false.
   presentationBuilderVersionsRevision: "5a739e3a7598ec34943bef170fdd10bf2d17dae8"
@@ -92,10 +98,11 @@ services:
       # diverge, Pacing answers 401 to every call and the symptom reads as a
       # broken integration rather than as a wrong key.
       PACING_BASE_URL: http://aiae-paicing-api.aiae-prod.svc.cluster.local
-      # Presentation builder runs in this namespace too: the Service listens on
-      # 80 and forwards to its 5000. No /api suffix - the Hub adds the
-      # /api/v1/... paths itself.
-      PRESENTATIONS_BASE_URL: http://aiae-presentation-builder-api.aiae-prod.svc.cluster.local
+      # Presentation builder runs in this namespace too. The Hub calls its
+      # internal port: Service 8081 -> container 5001, the only port the builder
+      # accepts the Hub's assertion on, and one the Ingress never publishes. No
+      # /api suffix - the Hub adds the /api/v1/... paths itself.
+      PRESENTATIONS_BASE_URL: http://aiae-presentation-builder-api.aiae-prod.svc.cluster.local:8081
       # The Presentations tab and its admin call Presentation builder, signing
       # each call with PRESENTATIONS_ASSERTION_SECRET from AIAE-PRD/operational-hub;
       # its twin is HUB_ASSERTION_SECRET in Presentation builder's PROD secret.
