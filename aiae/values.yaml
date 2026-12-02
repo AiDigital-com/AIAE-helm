@@ -9,7 +9,10 @@ destination:
 source:
   helmRepositoryUrl: ""
   versionsRepositoryUrl: ""
-  chartRevision: "eaf1cff81aa37be00ab30bea77ad95b90eb3e851"
+  # Operational Hub's chart. Raised 2026-12-02 from eaf1cff to 2abbe2e: the only
+  # operational-hub-api change in that range mounts PRESENTATIONS_ASSERTION_PRIVATE_KEY
+  # from AIAE-DEV/operational-hub, so that key must exist there before this syncs.
+  chartRevision: "2abbe2ebe547286690ba614b93004f586e9f2037"
   operationalHubVersionsRevision: "b02c062e17d49347301258cacae94b95ec448ed5"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
@@ -74,10 +77,13 @@ services:
       # the builder accepts the Hub's assertion on, and one the Ingress never
       # publishes. No /api suffix - the Hub adds the /api/v1/... paths itself.
       PRESENTATIONS_BASE_URL: http://aiae-presentation-builder-api.aiae-dev.svc.cluster.local:8081
-      # The Presentations tab and its admin call Presentation builder itself, signing each
-      # call with PRESENTATIONS_ASSERTION_SECRET from AIAE-DEV/operational-hub (equal to
-      # Presentation builder's HUB_ASSERTION_SECRET). Without that secret the Hub refuses
-      # to start in this mode.
+      # The Presentations tab and its admin call Presentation builder itself. Each call
+      # forwards the person's own Clerk JWT and an X-Hub-Assertion signed with ES256 by
+      # PRESENTATIONS_ASSERTION_PRIVATE_KEY from AIAE-DEV/operational-hub (its public half
+      # is HUB_ASSERTION_PUBLIC_KEY in Presentation builder's config below). While that
+      # key is empty the Hub falls back to the legacy PRESENTATIONS_ASSERTION_SECRET
+      # (equal to Presentation builder's HUB_ASSERTION_SECRET); without either it
+      # refuses to start in this mode.
       PRESENTATIONS_MODE: http
   aiaeOnboardingApi:
     enabled: true
@@ -238,6 +244,28 @@ services:
       # auto-shared with as a writer. Unchanged from the live Replit deployment.
       APP_ADMIN_EMAILS: alex.turner@aidigital.com
       SLIDES_SHARE_WITH_EMAILS: alex.turner@aidigital.com
+      # ── Operational Hub calls ────────────────────────────────────────────
+      # A Hub call proves the person with their own Clerk JWT, forwarded in
+      # Authorization, and the Hub's grant (campaign, can_edit, admin) with an
+      # ES256 X-Hub-Assertion whose sub must be that same person.
+      #
+      # The Hub's public key, base64 DER (no PEM armor, so it fits one line). Not a
+      # secret: the private half is PRESENTATIONS_ASSERTION_PRIVATE_KEY in
+      # AIAE-DEV/operational-hub and lives only there.
+      HUB_ASSERTION_PUBLIC_KEY: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE0UyVANxfETSSN7Twf0LMrsAE9jpeOStKN09VP1+gmWKv52vL9cdfnU61wcVTexHsllqjZINUBj+73opDRU8Bkg=="
+      # The Hub's frontend, trusted as the azp of the forwarded token. Matched
+      # exactly, like AUTH_AUTHORIZED_PARTIES; must equal the Hub's own
+      # AUTH_AUTHORIZED_PARTIES above, or every Hub call is a 401 once the Hub
+      # forwards the token.
+      HUB_USER_TOKEN_AUTHORIZED_PARTIES: "https://dfjozbcz9mj59.cloudfront.net"
+      # HUB_USER_TOKEN_ISSUER_URI stays unset: on DEV the Hub shares this app's
+      # Clerk instance, so the forwarded token is checked against this app's own
+      # issuer and its user ids are this app's.
+      #
+      # Transition: a Hub call without the person's token is still accepted, and
+      # the legacy HMAC assertion too while HUB_ASSERTION_SECRET is in the secret.
+      # Turn this on once the Hub forwards the token on DEV.
+      HUB_REQUIRE_USER_TOKEN: "false"
       # ── Deck templates ───────────────────────────────────────────────────
       # DEV's own copies of the production templates, in the Presentation
       # Builder shared drive under DEV/Templates (folder
