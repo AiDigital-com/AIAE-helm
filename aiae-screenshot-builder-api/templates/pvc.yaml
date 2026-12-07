@@ -1,0 +1,25 @@
+{{- if .Values.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "aiae-screenshot-builder-api.name" . }}-data
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "aiae-screenshot-builder-api.labels" . | nindent 4 }}
+  annotations:
+    # The SAME wave as the Deployment, deliberately (Pacing's lesson): the
+    # storage class binds WaitForFirstConsumer, so the claim stays Pending until
+    # a pod asks for it, and Argo CD will not start a later wave while an earlier
+    # one is unhealthy. In an earlier wave that is a deadlock.
+    argocd.argoproj.io/sync-wave: "0"
+    # Never prune: the claim is the only thing tying the pod to its volume, and
+    # a prune would strand the decks, the browser profile and the job history.
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  accessModes:
+    - {{ .Values.persistence.accessMode }}
+  storageClassName: {{ .Values.persistence.storageClassName }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size }}
+{{- end }}
