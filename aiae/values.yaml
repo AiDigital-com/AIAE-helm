@@ -419,6 +419,10 @@ services:
       HEADLESS: "false"
       PORT: "8000"
       DEV_AUTH: "false"
+      # Spec 243 §3: creatives (uploads/<campaign>/…) and published results
+      # (results/<campaign>/<job>/…). Terraform output screenshot_builder_runs_bucket;
+      # credentials come from the IRSA role, the region from the IRSA webhook.
+      HUB_S3_BUCKET: aiae-screenshot-builder-dev-runs-496336474487
       # The residential pool in PROXY_URLS (from the secret) is used only with
       # this on, rotating evenly across reports.
       PROXY_POOL: "1"
