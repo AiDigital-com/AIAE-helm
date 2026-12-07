@@ -1,4 +1,3 @@
-{{- $db := .Values.secretsManager.databaseCredentialsSecret }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -48,32 +47,14 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "aiae-screenshot-builder-api.name" . }}-config
-          {{- if .Values.secretsManager.enabled }}
           env:
-            {{- range $secretKey := .Values.secretsManager.keys }}
-            - name: {{ $secretKey }}
+            {{- range $name, $secretKey := .Values.secretEnv }}
+            - name: {{ $name }}
               valueFrom:
                 secretKeyRef:
                   name: {{ include "aiae-screenshot-builder-api.secretName" $ }}
                   key: {{ $secretKey }}
             {{- end }}
-            {{- if $db.awsSecretName }}
-            {{- range $secretKey := $db.connectionKeys }}
-            - name: {{ $secretKey }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "aiae-screenshot-builder-api.secretName" $ }}
-                  key: {{ $secretKey }}
-            {{- end }}
-            {{- range $field, $alias := $db.keys }}
-            - name: {{ $alias }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "aiae-screenshot-builder-api.secretName" $ }}
-                  key: {{ $alias }}
-            {{- end }}
-            {{- end }}
-          {{- end }}
           startupProbe:
             httpGet:
               path: {{ .Values.probes.startupPath }}

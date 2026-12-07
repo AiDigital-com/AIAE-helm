@@ -8,12 +8,25 @@ image:
   tag: ""
   pullPolicy: IfNotPresent
 
+# ─── Where this chart deliberately differs from Presentation Builder's ──────
+# Everything else follows aiae-presentation-builder-api: same ports, probe
+# paths, secretEnv / secretsManager shape, PreSync migration Job and Ingress.
+# The differences, all intentional:
+#   * replicaCount is fixed at 1 and there is NO hpa.yaml, NO autoscaling block
+#     and NO pdb.yaml. The application runs one browser job at a time and keeps
+#     its job registry, the browser lock and the curation state in process
+#     memory: a run started on one pod must be curated by the same pod. A second
+#     replica would split that state, and the ReadWriteOnce volume below could
+#     not be attached by it anyway. A PDB with minAvailable 1 against a single
+#     replica would make the pod non-evictable and block every node drain.
+#   * strategy is Recreate, not RollingUpdate (see below).
+#   * the migrations run Alembic from the application image, not Liquibase from
+#     a separate image (see migrations below).
+#   * extra pieces PB does not need: a persistent output volume, a
+#     memory-backed /dev/shm for Chrome, and a shared process namespace.
+
 # ─── Topology ────────────────────────────────────────────────────────────────
-# ONE replica, and not a tuning choice. The application runs one browser job at
-# a time and keeps its job registry, the browser lock and the curation state in
-# process memory: a run started on one pod must be curated by the same pod. A
-# second replica would split that state, and the ReadWriteOnce volume below
-# could not be attached by it anyway. Hence no HPA and no PodDisruptionBudget.
+# ONE replica, and not a tuning choice (see above).
 replicaCount: 1
 
 # Recreate, NOT RollingUpdate: a RollingUpdate starts the new pod before the old
@@ -23,17 +36,19 @@ replicaCount: 1
 strategy:
   type: Recreate
 
-# The public port. Only the probes use it today: there is NO Ingress, and with
-# DEV_AUTH=false and no Google SSO credentials every route except /health,
-# /ready and /auth/* answers 401 — fail closed.
-containerPort: 8000
+# The public port (PORT). Only the probes use it today: the Ingress is off, and
+# with DEV_AUTH=false and no Google SSO credentials every route except the
+# health routes and /auth/* answers 401 — fail closed.
+containerPort: 5000
 
 # The port the Operational Hub calls on. The same process listens here too
 # (api/serve.py) and honours the Hub's X-Hub-Assertion on this port only
 # (HUB_INTERNAL_PORT). The Service exposes it inside the cluster as
-# service.internalPort; nothing publishes it outside. 0 turns it off, and the
-# entrypoint then starts the plain single-port uvicorn line.
-internalPort: 8081
+# service.internalPort; the Ingress routes to service.port alone, so it is never
+# reachable from the internet. 0 turns it off, and the entrypoint then starts
+# the plain single-port uvicorn line — which listens on a fixed 8000, not PORT,
+# so 0 also needs containerPort 8000.
+internalPort: 5001
 
 serviceAccount:
   create: true
@@ -41,20 +56,22 @@ serviceAccount:
 
 service:
   type: ClusterIP
-  # The Hub's base URL names this port:
+  port: 80
+  # The Hub's SCREENSHOTS_BASE_URL names this port:
   #   http://aiae-screenshot-builder-api.<namespace>.svc.cluster.local:8081
   internalPort: 8081
-  # The public port is deliberately NOT on the Service: nothing in the cluster
-  # has a reason to call it, and the probes reach it on the pod directly.
+  # Unlike PB, the public port is NOT on the Service unless asked for (or the
+  # Ingress is on, which needs it): nothing in the cluster has a reason to call
+  # it, and the probes reach it on the pod directly.
   exposePublicPort: false
-  port: 80
 
-# Plain environment. Non-secret only; secrets come from secretsManager below.
+# Plain environment. Non-secret only; secrets come from secretEnv below.
 config:
   # Real Chrome, headful, under the Xvfb the entrypoint starts. The image sets
   # this too; repeated here so the switch is visible next to the others.
   HEADLESS: "false"
-  PORT: "8000"
+  # Must equal containerPort.
+  PORT: "5000"
   # auth.py's DEFAULT is "true", which BYPASSES the login gate entirely. The
   # Hetzner compose file defaults it to false; here it must be said explicitly.
   DEV_AUTH: "false"
@@ -91,8 +108,8 @@ shm:
 # OUTPUT_DIR): job directories and finished decks (jobs/), the persistent browser
 # profile whose cookies the engine replays (.browser_profile/storage_state.json),
 # saved reports, per-user deck templates, the media library, logos, message
-# attachments, job logs, the error log, and users.json while no database is
-# configured. Without this volume every deploy would wipe them all.
+# attachments, job logs and the error log. Without this volume every deploy
+# would wipe them all.
 persistence:
   enabled: true
   # Created by the platform's cluster-bootstrap chart. The pre-existing `gp2`
@@ -112,6 +129,39 @@ persistence:
   # group once instead of being re-chowned on every start.
   fsGroup: null
 
+# Environment variable name -> key of the CSI-synced Kubernetes secret, as in
+# Presentation Builder. Every key named here must be synced by secretsManager
+# below (keys or databaseCredentialsSecret), or the pod fails to start with
+# CreateContainerConfigError.
+#
+# POSTGRES_HOST / POSTGRES_PORT / POSTGRES_DB come from this application's own
+# secret, POSTGRES_USER / POSTGRES_PASSWORD from the RDS-managed secret below,
+# their owner. api/db.py builds the database URL from the five itself (escaping
+# a generated password correctly); DATABASE_URL is not set.
+#
+# Unlike PB's JDBC wrapper, the application reads POSTGRES_PASSWORD once, at
+# start: an environment variable cannot follow the RDS rotation, so after a
+# rotation new connections fail until the pod restarts.
+secretEnv:
+  POSTGRES_HOST: POSTGRES_HOST
+  POSTGRES_PORT: POSTGRES_PORT
+  POSTGRES_DB: POSTGRES_DB
+  POSTGRES_USER: POSTGRES_USER
+  POSTGRES_PASSWORD: POSTGRES_PASSWORD
+  # Signs the session cookie. Without it a random one is generated per start,
+  # which silently logs everyone out on every restart.
+  SESSION_SECRET: SESSION_SECRET
+  # PEM of the P-256 key the Hub signs X-Hub-Assertion with (public half only;
+  # literal "\n" accepted). Not strictly a secret, but it IS the trust anchor:
+  # whoever can change it can mint passes. Without it every Hub call is 503.
+  # The private half lives in the Hub's secret as
+  # SCREENSHOTS_ASSERTION_PRIVATE_KEY.
+  HUB_ASSERTION_PUBLIC_KEY: HUB_ASSERTION_PUBLIC_KEY
+  # Residential proxy pool: comma-separated http://user:pass@ip:port. Carries
+  # the pool login and the pool IPs, neither of which may appear in git. Only
+  # used while config PROXY_POOL=1.
+  PROXY_URLS: PROXY_URLS
+
 secretsManager:
   enabled: true
   awsSecretName: ""
@@ -120,49 +170,52 @@ secretsManager:
   # every key by jmesPath and fails the WHOLE volume mount when one is missing,
   # which stops the pod from starting at all. Add the key to the secret first,
   # then here.
-  #
-  # Each key is projected as an environment variable of the same name.
   keys:
-    # Signs the session cookie. Without it a random one is generated per start,
-    # which silently logs everyone out on every restart.
+    - POSTGRES_HOST
+    - POSTGRES_PORT
+    - POSTGRES_DB
     - SESSION_SECRET
-    # PEM of the P-256 key the Hub signs X-Hub-Assertion with (public half only;
-    # literal "\n" accepted). Not strictly a secret, but it IS the trust anchor:
-    # whoever can change it can mint passes. Without it every Hub call is 503.
     - HUB_ASSERTION_PUBLIC_KEY
-    # Residential proxy pool: comma-separated http://user:pass@ip:port. Carries
-    # the pool login and the pool IPs, neither of which may appear in git. Only
-    # used while config PROXY_POOL=1.
     - PROXY_URLS
   # Optional keys the code also reads. Leave them out until they exist in the
-  # secret (see above); each is inert when unset:
+  # secret (see above), then add them here AND to secretEnv; each is inert when
+  # unset:
   #   PROXY_URL            single proxy, used when PROXY_POOL is off
   #   ASANA_TOKEN          in-app feedback → Asana tasks (with config
   #                        ASANA_PROJECT_GID / ASANA_SECTION_GID)
   #   GOOGLE_CLIENT_ID     Google SSO on the public port. Only needed if the
   #   GOOGLE_CLIENT_SECRET public port is ever published; behind the Hub it is not.
-  #   DATABASE_URL         a complete URL for the Postgres backend, as an
-  #                        alternative to the RDS-managed secret below.
 
-  # The RDS-managed master user secret, when this application gets a database.
-  # Empty = no database: DATABASE_URL stays unset and the application uses its
-  # file-backed stores on the volume above (api/db.py, the entrypoint skips
-  # Alembic). Set, it projects POSTGRES_USER / POSTGRES_PASSWORD from it and
-  # POSTGRES_HOST / POSTGRES_PORT / POSTGRES_DB from the application secret,
-  # the same split Presentation Builder uses. The application wants ONE
-  # DATABASE_URL, so the image must compose it from these five at start — see
-  # this chart's companion change in docker-entrypoint.sh.
+  # The RDS-managed master user secret: the single owner of the database
+  # credentials. AWS rotates it every seven days and that schedule cannot be
+  # turned off while RDS manages the password, so nothing may hold a second copy.
+  #
+  # Two consumers, both reading this same secret through the CSI mount:
+  #   * the application, through secretEnv above.
+  #   * the Alembic PreSync Job, through the files below. A Job pod is created
+  #     fresh for every sync, so its mount is always current.
+  #
+  # awsSecretName is the secret ARN, from the Terraform output for this
+  # application's database. Keys map a field of the secret's JSON to the file
+  # name it is projected as.
   databaseCredentialsSecret:
     awsSecretName: ""
     keys:
       username: POSTGRES_USER
       password: POSTGRES_PASSWORD
-    # Keys of the APPLICATION secret that only exist once there is a database.
-    # Listed separately so they are requested only when awsSecretName is set.
-    connectionKeys:
-      - POSTGRES_HOST
-      - POSTGRES_PORT
-      - POSTGRES_DB
+
+# Alembic, run as an Argo CD PreSync Job before the Deployment is touched — the
+# counterpart of PB's liquibase block. Empty image.repository / image.tag mean
+# the application image itself (.Values.image): alembic.ini and migrations/ ship
+# in it, under its WORKDIR /app.
+migrations:
+  enabled: true
+  image:
+    repository: ""
+    tag: ""
+    pullPolicy: IfNotPresent
+  activeDeadlineSeconds: 900
+  backoffLimit: 1
 
 # Requests sized to what one headful job really uses: a real Chrome with
 # several renderers and out-of-process ad iframes, Xvfb, the Python process with
@@ -188,19 +241,30 @@ shareProcessNamespace: true
 # bounds how long Chrome gets to exit cleanly.
 terminationGracePeriodSeconds: 30
 
+# PB's paths. In this application /actuator/health/liveness is an alias of
+# /health (no dependency checks) and /actuator/health/readiness of /ready (also
+# checks the browser semaphore and that config/sites.json is readable). Neither
+# touches the database or the browser, so a running job does not fail them.
 probes:
-  # /health answers without dependency checks; /ready also checks the browser
-  # semaphore and that config/sites.json is readable. Neither touches the
-  # database or the browser, so a running job does not fail them. Spring's
-  # /actuator paths do not exist here.
-  livenessPath: /health
-  readinessPath: /ready
-  startupPath: /health
-  # Xvfb, then Alembic (up to 30 tries x 2 s when a database is configured),
-  # then uvicorn: up to 5 minutes before the liveness probe takes over.
+  startupPath: /actuator/health/readiness
+  livenessPath: /actuator/health/liveness
+  readinessPath: /actuator/health/readiness
+  # Xvfb, then uvicorn: up to 5 minutes before the liveness probe takes over.
   startupFailureThreshold: 30
   periodSeconds: 10
+  # Longer than PB's 3 s: a Chrome-heavy pod can be slow to answer mid-job.
   timeoutSeconds: 5
-  # Generous on purpose: a liveness kill mid-job throws away minutes of capture.
-  livenessFailureThreshold: 6
   failureThreshold: 3
+  # Not in PB: liveness gets its own, generous threshold, because a liveness
+  # kill mid-job throws away minutes of capture.
+  livenessFailureThreshold: 6
+
+# Off: the Operational Hub is the only caller and reaches the internal port
+# through the Service DNS name. Present so the chart has PB's shape; when it is
+# turned on the Service also exposes service.port, the only port it routes to.
+ingress:
+  enabled: false
+  className: alb
+  annotations: {}
+  hosts: []
+  tls: []
