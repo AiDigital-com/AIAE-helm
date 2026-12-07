@@ -1,0 +1,72 @@
+{{- if .Values.services.screenshotBuilderApi.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aiae-screenshot-builder-api-{{ .Values.env }}
+  namespace: {{ .Values.const.argoNamespace }}
+  finalizers:
+    - {{ .Values.const.finalizer }}
+spec:
+  project: {{ .Values.appProject }}-{{ .Values.env }}
+  destination:
+    server: {{ .Values.destination.server | quote }}
+    namespace: {{ .Values.destination.namespace }}
+  sources:
+    - repoURL: {{ .Values.source.helmRepositoryUrl | quote }}
+      # Deliberately NOT .Values.source.chartRevision: that value is shared with
+      # Operational Hub, and raising it to pick up this application's chart would
+      # move a live application's pin and force it to re-sync. Each application
+      # pins the chart revision it was tested against.
+      targetRevision: {{ .Values.source.screenshotBuilderChartRevision | quote }}
+      path: aiae-screenshot-builder-api
+      helm:
+        parameters:
+          - name: environment
+            value: {{ .Values.env | quote }}
+          - name: namespace
+            value: {{ .Values.destination.namespace | quote }}
+          - name: image.repository
+            value: {{ .Values.services.screenshotBuilderApi.imageRepository | quote }}
+          - name: serviceAccount.annotations.eks\.amazonaws\.com/role-arn
+            value: {{ .Values.services.screenshotBuilderApi.iamRoleArn | quote }}
+          - name: secretsManager.awsSecretName
+            value: {{ .Values.services.screenshotBuilderApi.secretName | quote }}
+          # The RDS-managed master user secret. Empty until this application has
+          # a database: the chart then requests no POSTGRES_* keys at all and the
+          # application runs on its file-backed stores on the volume.
+          - name: secretsManager.databaseCredentialsSecret.awsSecretName
+            value: {{ .Values.services.screenshotBuilderApi.databaseCredentialsSecretArn | quote }}
+          # Exactly one: one browser job at a time and an in-memory job registry,
+          # on a ReadWriteOnce volume a second pod could not attach anyway.
+          - name: replicaCount
+            value: "1"
+          - name: resources.requests.cpu
+            value: {{ .Values.services.screenshotBuilderApi.cpuRequest | quote }}
+          - name: resources.requests.memory
+            value: {{ .Values.services.screenshotBuilderApi.memoryRequest | quote }}
+          - name: resources.limits.cpu
+            value: {{ .Values.services.screenshotBuilderApi.cpuLimit | quote }}
+          - name: resources.limits.memory
+            value: {{ .Values.services.screenshotBuilderApi.memoryLimit | quote }}
+          - name: persistence.storageClassName
+            value: {{ .Values.services.screenshotBuilderApi.storageClassName | quote }}
+          - name: persistence.size
+            value: {{ .Values.services.screenshotBuilderApi.storageSize | quote }}
+          # No Ingress exists in this chart: the Hub is the only caller and
+          # reaches the internal port through the Service DNS name.
+          {{- range $name, $value := .Values.services.screenshotBuilderApi.config }}
+          - name: config.{{ $name }}
+            value: {{ $value | quote }}
+          {{- end }}
+        valueFiles:
+          - $versions/aiae-screenshot-builder-api/values.yaml
+    - repoURL: {{ .Values.source.versionsRepositoryUrl | quote }}
+      targetRevision: {{ .Values.source.screenshotBuilderVersionsRevision | quote }}
+      ref: versions
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}

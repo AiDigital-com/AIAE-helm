@@ -34,6 +34,14 @@ source:
   # The placeholder below is never read: the child application stays disabled
   # until that workflow has written a real one.
   presentationBuilderVersionsRevision: "795d4aeab0b2f20934d20a8baca2378f09b9f716"
+  # Chart revision the Screenshot Report Builder was tested against. Its own key
+  # for the same reason as the ones above. PLACEHOLDER until the chart lands on
+  # AIAE-helm main: set it to that merge commit's SHA. The child application
+  # stays disabled until then, so the placeholder is never read.
+  screenshotBuilderChartRevision: "main"
+  # Updated by the AIAE-screenshot-report-builder DEV workflow on every
+  # deployment. Same rule: never read while the application is disabled.
+  screenshotBuilderVersionsRevision: "main"
 services:
   operationalHubApi:
     enabled: true
@@ -383,3 +391,34 @@ services:
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_26: 1PXbcxaRJxSNtLs5kOfiN-CpjE7eiGTnw6cpoUGOyysA
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_27: 14CyCS1F0o3ux5F_cKIGP61bgxjDf_VStBkth0TDuIXs
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_28: 12HoLrzUcmAKNGVNAxzae6Szydfv4qT9jSLZXY7q6sUk
+  screenshotBuilderApi:
+    # Registered DISABLED. Enable it only after (1) the chart is on AIAE-helm
+    # main and screenshotBuilderChartRevision pins that SHA, (2) the DEV workflow
+    # has published a real image tag and repinned
+    # screenshotBuilderVersionsRevision, and (3) AIAE-DEV/aiae-screenshot-builder
+    # holds every key the chart lists (the CSI driver fails the whole mount on a
+    # missing one). Pointing Argo CD at a tag that does not exist in ECR leaves it
+    # Degraded on ImagePullBackOff.
+    enabled: false
+    imageRepository: 496336474487.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/screenshot-builder-application
+    iamRoleArn: arn:aws:iam::496336474487:role/aiae-screenshot-builder-dev-application
+    secretName: AIAE-DEV/aiae-screenshot-builder
+    # Empty = no database yet: the application keeps its file-backed stores on
+    # the volume. Set to the RDS-managed rds!db-... secret ARN once the database
+    # exists AND the image composes DATABASE_URL from POSTGRES_* at start.
+    databaseCredentialsSecretArn: ""
+    # One headful Chrome + Xvfb + LibreOffice, one job at a time. The limit
+    # covers the 2Gi memory-backed /dev/shm on top of the process memory.
+    cpuRequest: "2"
+    memoryRequest: 6Gi
+    cpuLimit: "4"
+    memoryLimit: 10Gi
+    storageClassName: ebs-gp3
+    storageSize: 30Gi
+    config:
+      HEADLESS: "false"
+      PORT: "8000"
+      DEV_AUTH: "false"
+      # The residential pool in PROXY_URLS (from the secret) is used only with
+      # this on, rotating evenly across reports.
+      PROXY_POOL: "1"
