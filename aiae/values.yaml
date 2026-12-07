@@ -87,6 +87,22 @@ services:
       # Presentation builder's HUB_ASSERTION_SECRET). Without that secret the Hub refuses
       # to start in this mode.
       PRESENTATIONS_MODE: http
+      # Screenshot builder runs in this namespace too. Same shape as Presentation
+      # builder: the Hub calls the builder's internal port (Service 8081 ->
+      # container HUB_INTERNAL_PORT), which only accepts the Hub's assertion and
+      # which no Ingress publishes. No /api suffix - the Hub adds the paths itself.
+      SCREENSHOTS_BASE_URL: http://aiae-screenshot-builder-api.aiae-dev.svc.cluster.local:8081
+      # Each call is signed with SCREENSHOTS_ASSERTION_PRIVATE_KEY from
+      # AIAE-DEV/operational-hub (its own ES256 key; the public half is the
+      # builder's HUB_ASSERTION_PUBLIC_KEY). There is no HMAC fallback: in http
+      # mode the Hub refuses to start without that key, so this line moves only
+      # together with a chartRevision that mounts it (AIAE-helm MPM_003, 44ebf5f,
+      # once on main) and after the key exists in the secret.
+      SCREENSHOTS_MODE: http
+      # The run bucket the Hub presigns creative uploads and result downloads for;
+      # the same bucket as Screenshot builder's HUB_S3_BUCKET below. No region:
+      # the IRSA webhook supplies it, as for the Hub's other AWS calls.
+      SCREENSHOTS_S3_BUCKET: aiae-screenshot-builder-dev-runs-496336474487
   aiaeOnboardingApi:
     enabled: true
     imageRepository: 496336474487.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/onboarding-platform-application
