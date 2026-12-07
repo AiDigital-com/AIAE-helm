@@ -55,16 +55,12 @@ secretEnv:
   # it is the whole of the authentication between the two, so a mismatch is a
   # flat 401 from Pacing rather than a degraded mode.
   PACING_ASSERTION_SECRET: PACING_ASSERTION_SECRET
-  # HMAC key for the X-Hub-Assertion header this service signs when it calls
-  # Presentation builder (the campaign Presentations tab and its admin page). The
-  # same value lives in Presentation builder's secret as HUB_ASSERTION_SECRET; a
-  # mismatch is a 401 from Presentation builder. Legacy: used only while
-  # PRESENTATIONS_ASSERTION_PRIVATE_KEY below is blank.
-  PRESENTATIONS_ASSERTION_SECRET: PRESENTATIONS_ASSERTION_SECRET
   # ES256 (P-256) private key, PKCS#8 PEM, the Hub signs its X-Hub-Assertion to
   # Presentation builder with. Only the Hub holds it; Presentation builder has the
   # public half in its config (HUB_ASSERTION_PUBLIC_KEY), so nothing leaked from
-  # the builder can sign. Set, it replaces the HMAC secret above.
+  # the builder can sign. The legacy HMAC PRESENTATIONS_ASSERTION_SECRET is no
+  # longer mounted, so this key is required: without it the Hub refuses to start
+  # with PRESENTATIONS_MODE=http.
   PRESENTATIONS_ASSERTION_PRIVATE_KEY: PRESENTATIONS_ASSERTION_PRIVATE_KEY
 
 secretsManager:
@@ -82,9 +78,6 @@ secretsManager:
     # mount when one is missing, which would stop this running service rather
     # than merely disable the Pacing integration.
     - PACING_ASSERTION_SECRET
-    # Must exist in the environment's operational-hub secret BEFORE this line is
-    # deployed, for the same reason as PACING_ASSERTION_SECRET above.
-    - PRESENTATIONS_ASSERTION_SECRET
     # Must exist in the environment's operational-hub secret BEFORE an environment
     # pins a chart revision with this line, for the same reason.
     - PRESENTATIONS_ASSERTION_PRIVATE_KEY
