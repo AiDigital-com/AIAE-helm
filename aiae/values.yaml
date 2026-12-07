@@ -33,7 +33,7 @@ source:
   # Updated by the AIAE-presentation-builder DEV workflow on every deployment.
   # The placeholder below is never read: the child application stays disabled
   # until that workflow has written a real one.
-  presentationBuilderVersionsRevision: "7bde054f45b4eaeac558652503d4f8f041f76385"
+  presentationBuilderVersionsRevision: "795d4aeab0b2f20934d20a8baca2378f09b9f716"
 services:
   operationalHubApi:
     enabled: true
