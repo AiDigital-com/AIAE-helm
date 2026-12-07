@@ -412,16 +412,19 @@ services:
     # main and screenshotBuilderChartRevision pins that SHA, (2) the DEV workflow
     # has published a real image tag and repinned
     # screenshotBuilderVersionsRevision, and (3) AIAE-DEV/aiae-screenshot-builder
-    # holds every key the chart lists (the CSI driver fails the whole mount on a
-    # missing one). Pointing Argo CD at a tag that does not exist in ECR leaves it
-    # Degraded on ImagePullBackOff.
+    # holds every key the chart lists, POSTGRES_HOST / POSTGRES_PORT /
+    # POSTGRES_DB included (the CSI driver fails the whole mount on a missing
+    # one), and (4) databaseCredentialsSecretArn below is set. Pointing Argo CD at
+    # a tag that does not exist in ECR leaves it Degraded on ImagePullBackOff.
     enabled: false
     imageRepository: 496336474487.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/screenshot-builder-application
     iamRoleArn: arn:aws:iam::496336474487:role/aiae-screenshot-builder-dev-application
     secretName: AIAE-DEV/aiae-screenshot-builder
-    # Empty = no database yet: the application keeps its file-backed stores on
-    # the volume. Set to the RDS-managed rds!db-... secret ARN once the database
-    # exists AND the image composes DATABASE_URL from POSTGRES_* at start.
+    # The RDS-managed rds!db-... secret ARN. REQUIRED before enabling: like
+    # Presentation builder, the chart always injects POSTGRES_HOST/PORT/DB/USER/
+    # PASSWORD into the container and runs Alembic as a PreSync Job, so with this
+    # empty POSTGRES_USER / POSTGRES_PASSWORD are never synced and both the pod
+    # and the Job fail to start.
     databaseCredentialsSecretArn: ""
     # One headful Chrome + Xvfb + LibreOffice, one job at a time. The limit
     # covers the 2Gi memory-backed /dev/shm on top of the process memory.
@@ -433,7 +436,8 @@ services:
     storageSize: 30Gi
     config:
       HEADLESS: "false"
-      PORT: "8000"
+      # Must equal the chart's containerPort (5000, Presentation builder's).
+      PORT: "5000"
       DEV_AUTH: "false"
       # Spec 243 §3: creatives (uploads/<campaign>/…) and published results
       # (results/<campaign>/<job>/…). Terraform output screenshot_builder_runs_bucket;

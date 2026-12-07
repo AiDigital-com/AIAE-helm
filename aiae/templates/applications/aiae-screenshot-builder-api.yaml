@@ -31,9 +31,9 @@ spec:
             value: {{ .Values.services.screenshotBuilderApi.iamRoleArn | quote }}
           - name: secretsManager.awsSecretName
             value: {{ .Values.services.screenshotBuilderApi.secretName | quote }}
-          # The RDS-managed master user secret. Empty until this application has
-          # a database: the chart then requests no POSTGRES_* keys at all and the
-          # application runs on its file-backed stores on the volume.
+          # The RDS-managed master user secret. POSTGRES_USER / POSTGRES_PASSWORD
+          # reach the container (secretEnv) and the Alembic PreSync Job (files)
+          # from it, as in Presentation builder; it must be set before enabling.
           - name: secretsManager.databaseCredentialsSecret.awsSecretName
             value: {{ .Values.services.screenshotBuilderApi.databaseCredentialsSecretArn | quote }}
           # Exactly one: one browser job at a time and an in-memory job registry,
