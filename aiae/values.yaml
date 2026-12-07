@@ -13,7 +13,7 @@ source:
   # operational-hub-api change in that range mounts PRESENTATIONS_ASSERTION_PRIVATE_KEY
   # from AIAE-DEV/operational-hub, so that key must exist there before this syncs.
   chartRevision: "2abbe2ebe547286690ba614b93004f586e9f2037"
-  operationalHubVersionsRevision: "26698ca181eaf55673a89f05f51a45e5ae68a858"
+  operationalHubVersionsRevision: "6f2c05d0f3d14432567f0098ab84ee062edbfd48"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
   aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
