@@ -15,7 +15,7 @@ source:
   # Raised 2026-12-07 to 5ec46f5: the chart stops mounting the legacy HMAC
   # PRESENTATIONS_ASSERTION_SECRET, so the Hub signs builder calls with ES256 only.
   chartRevision: "5ec46f5ec118ce1cdba3d956c09384d71d7c71b3"
-  operationalHubVersionsRevision: "853da1f9c810500192988e1818ebc28ad8c8df01"
+  operationalHubVersionsRevision: "5249bde06d77b3b4530f2d3935c5f37741ede1ca"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
   aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
