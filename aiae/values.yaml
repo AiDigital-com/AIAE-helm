@@ -368,9 +368,13 @@ services:
       SLIDES_TEMPLATE_ID: 1MNq7jenJ3LLbHCqgQDU0HAfmr_s9EvS_M6Eq-KIiFUY
       # 2026-12-01: sheets and MPO decks are PROD copies of the DEV templates
       # (EOC new design with Cross-Channel Summary, EOM pacing redesign, Clicks).
+      # 2026-12-08: both MPO decks re-copied from DEV (paid Device/Geo/Campaign
+      # slides, {{channel}} dashboards, status column, planned units, gender
+      # tiles), charts relinked to the PROD workbooks. Previous ids: EOC
+      # 1n5wge7dmPjqOXDLCnCA91wa6Mz2p8qPGdt0cuyoGCG0, EOM 1ngOkiIzo3ulGn2ZTTGVrsa62bOxnWDqoxQIxczasWPA.
       SHEETS_TEMPLATE_ID: 1-KW2N3ZtGd_rpdTiimCtb-KRMi3IwJeAKeItxdO8q_s
       EOM_SHEETS_TEMPLATE_ID: 1-8EacYU60SmCPnhT-FvhZju342m40WcPTljf8nyd4H8
-      MPO_EOC_SLIDES_TEMPLATE_ID: 1n5wge7dmPjqOXDLCnCA91wa6Mz2p8qPGdt0cuyoGCG0
+      MPO_EOC_SLIDES_TEMPLATE_ID: 19m-xRe9Zc-hUM7kCBqGM8b_H3E4fnj9b2jYj2FW5AJo
       # The new-design EOC deck has no PLATFORMS / "Our results" slides.
       MPO_EOC_SUMMARY_TABLE_OBJECT_ID_1: ""
       MPO_EOC_SUMMARY_TABLE_OBJECT_ID_2: ""
@@ -380,7 +384,7 @@ services:
       MPO_EOC_RESULTS_SLIDE_OBJECT_ID_2: ""
       MPO_EOC_RESULTS_SLIDE_OBJECT_ID_3: ""
       MPO_EOC_RESULTS_SLIDE_OBJECT_ID_4: ""
-      MPO_EOM_SLIDES_TEMPLATE_ID: 1ngOkiIzo3ulGn2ZTTGVrsa62bOxnWDqoxQIxczasWPA
+      MPO_EOM_SLIDES_TEMPLATE_ID: 14juCb0Tz4V7j-jPGpS2y3FEFnNLBTBCH3DIHj2ejD58
       MPO_DAILY_CHART_TEMPLATE_SHEET_ID: 1a2uUTv1x705WDyVftsCZscfQJYnXU2UZq556YNZP8TI
       MPO_MONTHLY_CHART_TEMPLATE_SHEET_ID: 1JXz3eVd8v3WxOpY_tlhG9DMSoobtHTDPSE0Ab4ef_Lw
       MPO_DIST_CHART_TEMPLATE_SHEET_ID: 19tMzIcPqwlJBPQLF0nge_XN3sZVzuAQq6LDQtIJ6VUQ
