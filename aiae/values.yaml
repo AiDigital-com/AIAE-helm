@@ -52,7 +52,7 @@ source:
   presentationBuilderChartRevision: "eaf1cff81aa37be00ab30bea77ad95b90eb3e851"
   # Written by the Presentation Builder's production release. Never read while
   # services.presentationBuilderApi.enabled is false.
-  presentationBuilderVersionsRevision: "18ef6804d18ccf7d807a9295795c5b1c4c652b15"
+  presentationBuilderVersionsRevision: "5a739e3a7598ec34943bef170fdd10bf2d17dae8"
 services:
   operationalHubApi:
     enabled: true
