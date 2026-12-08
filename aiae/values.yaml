@@ -36,7 +36,9 @@ source:
   # key the Hub signs its Presentation builder calls with. That key must exist
   # in the AWS secret (one line of base64, no PEM armor) before this syncs, or
   # the whole secret mount fails.
-  chartRevision: "2abbe2ebe547286690ba614b93004f586e9f2037"
+  # Raised 2026-12-08 to 5ec46f5: the chart stops mounting the legacy HMAC
+  # PRESENTATIONS_ASSERTION_SECRET, so the Hub signs builder calls with ES256 only.
+  chartRevision: "5ec46f5ec118ce1cdba3d956c09384d71d7c71b3"
   operationalHubVersionsRevision: "b589fd4c096d56894ba0ca5599a99ffcb09da2f8"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
@@ -62,7 +64,11 @@ source:
   # 8081) and sets HUB_INTERNAL_PORT, so the builder accepts the Hub's assertion
   # on that port only. Moves together with the Hub's PRESENTATIONS_BASE_URL
   # below; the PROD image 1.0.0-b868abd6e9de already carries 6b38e31.
-  presentationBuilderChartRevision: "42da0968ea922e0913c53378958393d7f5fe6036"
+  #
+  # Raised 2026-12-08 to 5ec46f5: the only builder change in that range stops
+  # mounting the legacy HMAC HUB_ASSERTION_SECRET, so Hub assertions are checked
+  # with HUB_ASSERTION_PUBLIC_KEY only.
+  presentationBuilderChartRevision: "5ec46f5ec118ce1cdba3d956c09384d71d7c71b3"
   # Written by the Presentation Builder's production release. Never read while
   # services.presentationBuilderApi.enabled is false.
   presentationBuilderVersionsRevision: "5a739e3a7598ec34943bef170fdd10bf2d17dae8"
@@ -336,10 +342,9 @@ services:
       # exactly; must equal the Hub's own AUTH_AUTHORIZED_PARTIES above, or every
       # Hub call is a 401 once the Hub forwards the token.
       HUB_USER_TOKEN_AUTHORIZED_PARTIES: "https://aiae-operational-hub.aidigital.tech"
-      # Transition: a Hub call without the person's token is still accepted, and
-      # the legacy HMAC assertion too while HUB_ASSERTION_SECRET is in the
-      # secret. Turn this on once the PROD Hub forwards the token.
-      HUB_REQUIRE_USER_TOKEN: "false"
+      # A Hub call without the person's token is refused. On since 2026-12-08,
+      # after the PROD Hub started signing with ES256 and forwarding it.
+      HUB_REQUIRE_USER_TOKEN: "true"
       # ── Deck templates ───────────────────────────────────────────────────
       # PROD's own copies of the production templates, in the Presentation
       # Builder shared drive under PROD/Templates (folder
