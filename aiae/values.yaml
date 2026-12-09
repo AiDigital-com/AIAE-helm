@@ -14,7 +14,9 @@ source:
   # from AIAE-DEV/operational-hub, so that key must exist there before this syncs.
   # Raised 2026-12-07 to 5ec46f5: the chart stops mounting the legacy HMAC
   # PRESENTATIONS_ASSERTION_SECRET, so the Hub signs builder calls with ES256 only.
-  chartRevision: "5ec46f5ec118ce1cdba3d956c09384d71d7c71b3"
+  # Raised 2026-12-09 to c65b5ea: the chart also mounts SCREENSHOTS_ASSERTION_PRIVATE_KEY
+  # (present in AIAE-DEV/operational-hub), needed by SCREENSHOTS_MODE=http below.
+  chartRevision: "c65b5eaac3415f1eff7d6d87a593d2d57d001a9f"
   operationalHubVersionsRevision: "92bae44aa636d85e4589fb9db801e217c518d328"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
@@ -43,6 +45,13 @@ source:
   # The placeholder below is never read: the child application stays disabled
   # until that workflow has written a real one.
   presentationBuilderVersionsRevision: "03a794c7382df778fa704e7088bcc5efc8f52b78"
+  # Chart revision the Screenshot Report Builder was tested against. Its own key
+  # for the same reason as the ones above. Pinned 2026-12-09 to c65b5ea, the
+  # AIAE-helm merge of MPM_003 (#4) that added the chart.
+  screenshotBuilderChartRevision: "c65b5eaac3415f1eff7d6d87a593d2d57d001a9f"
+  # Updated by the AIAE-screenshot-report-builder DEV workflow on every
+  # deployment. Same rule: never read while the application is disabled.
+  screenshotBuilderVersionsRevision: "main"
 services:
   operationalHubApi:
     enabled: true
@@ -91,6 +100,21 @@ services:
       # (equal to Presentation builder's HUB_ASSERTION_SECRET); without either it
       # refuses to start in this mode.
       PRESENTATIONS_MODE: http
+      # Screenshot builder runs in this namespace too. Same shape as Presentation
+      # builder: the Hub calls the builder's internal port (Service 8081 ->
+      # container HUB_INTERNAL_PORT), which only accepts the Hub's assertion and
+      # which no Ingress publishes. No /api suffix - the Hub adds the paths itself.
+      SCREENSHOTS_BASE_URL: http://aiae-screenshot-builder-api.aiae-dev.svc.cluster.local:8081
+      # Each call is signed with SCREENSHOTS_ASSERTION_PRIVATE_KEY from
+      # AIAE-DEV/operational-hub (its own ES256 key; the public half is the
+      # builder's HUB_ASSERTION_PUBLIC_KEY). There is no HMAC fallback: in http
+      # mode the Hub refuses to start without that key. chartRevision c65b5ea
+      # mounts it; the key is in the secret since 2026-12-09.
+      SCREENSHOTS_MODE: http
+      # The run bucket the Hub presigns creative uploads and result downloads for;
+      # the same bucket as Screenshot builder's HUB_S3_BUCKET below. No region:
+      # the IRSA webhook supplies it, as for the Hub's other AWS calls.
+      SCREENSHOTS_S3_BUCKET: aiae-screenshot-builder-dev-runs-496336474487
   aiaeOnboardingApi:
     enabled: true
     imageRepository: 496336474487.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/onboarding-platform-application
@@ -416,3 +440,47 @@ services:
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_26: 1PXbcxaRJxSNtLs5kOfiN-CpjE7eiGTnw6cpoUGOyysA
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_27: 14CyCS1F0o3ux5F_cKIGP61bgxjDf_VStBkth0TDuIXs
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_28: 12HoLrzUcmAKNGVNAxzae6Szydfv4qT9jSLZXY7q6sUk
+  screenshotBuilderApi:
+    # Registered DISABLED. Enable it only after (1) the chart is on AIAE-helm
+    # main and screenshotBuilderChartRevision pins that SHA, (2) the DEV workflow
+    # has published a real image tag and repinned
+    # screenshotBuilderVersionsRevision, and (3) AIAE-DEV/aiae-screenshot-builder
+    # holds every key the chart lists, POSTGRES_HOST / POSTGRES_PORT /
+    # POSTGRES_DB included (the CSI driver fails the whole mount on a missing
+    # one), and (4) databaseCredentialsSecretArn below is set. Pointing Argo CD at
+    # a tag that does not exist in ECR leaves it Degraded on ImagePullBackOff.
+    enabled: false
+    imageRepository: 496336474487.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/screenshot-builder-application
+    iamRoleArn: arn:aws:iam::496336474487:role/aiae-screenshot-builder-dev-application
+    secretName: AIAE-DEV/aiae-screenshot-builder
+    # The RDS-managed rds!db-... secret ARN. REQUIRED before enabling: like
+    # Presentation builder, the chart always injects POSTGRES_HOST/PORT/DB/USER/
+    # PASSWORD into the container and runs Alembic as a PreSync Job, so with this
+    # empty POSTGRES_USER / POSTGRES_PASSWORD are never synced and both the pod
+    # and the Job fail to start.
+    databaseCredentialsSecretArn: arn:aws:secretsmanager:us-east-1:496336474487:secret:rds!db-2ca3f1d2-2afd-46be-be04-a3a8bd9784b3-2m1gX9
+    # One headful Chrome + Xvfb + LibreOffice, one job at a time. The limit
+    # covers the 2Gi memory-backed /dev/shm on top of the process memory.
+    cpuRequest: "2"
+    memoryRequest: 6Gi
+    cpuLimit: "4"
+    memoryLimit: 10Gi
+    storageClassName: ebs-gp3
+    storageSize: 30Gi
+    config:
+      HEADLESS: "false"
+      # Must equal the chart's containerPort (5000, Presentation builder's).
+      PORT: "5000"
+      DEV_AUTH: "false"
+      # Spec 243 §3: creatives (uploads/<campaign>/…) and published results
+      # (results/<campaign>/<job>/…). Terraform output screenshot_builder_runs_bucket;
+      # credentials come from the IRSA role, the region from the IRSA webhook.
+      HUB_S3_BUCKET: aiae-screenshot-builder-dev-runs-496336474487
+      # Spec 244: the DEV folder of the "Screenshot Report Builder" shared drive.
+      # The service keeps decks/, library/ and templates/ under it and creates
+      # them itself. Used only together with GOOGLE_SERVICE_ACCOUNT_JSON from the
+      # secret; without that key decks stay on the pod's disk.
+      SCREENSHOTS_DRIVE_FOLDER_ID: 1E40zLFReKXxuEBesXfDfA-mC1cCJuO-e
+      # The residential pool in PROXY_URLS (from the secret) is used only with
+      # this on, rotating evenly across reports.
+      PROXY_POOL: "1"
