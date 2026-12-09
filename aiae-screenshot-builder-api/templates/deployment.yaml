@@ -1,0 +1,112 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "aiae-screenshot-builder-api.name" . }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "aiae-screenshot-builder-api.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: 3
+  strategy:
+    {{- toYaml .Values.strategy | nindent 4 }}
+  selector:
+    matchLabels:
+      {{- include "aiae-screenshot-builder-api.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        aiae.aidigital.tech/deployment-revision: {{ .Values.deploymentRevision | quote }}
+      labels:
+        {{- include "aiae-screenshot-builder-api.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "aiae-screenshot-builder-api.name" . }}
+      shareProcessNamespace: {{ .Values.shareProcessNamespace }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- if and .Values.persistence.enabled .Values.persistence.fsGroup }}
+      securityContext:
+        fsGroup: {{ .Values.persistence.fsGroup }}
+        fsGroupChangePolicy: OnRootMismatch
+      {{- end }}
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.containerPort }}
+              protocol: TCP
+            {{- if gt (int .Values.internalPort) 0 }}
+            - name: hub-internal
+              containerPort: {{ .Values.internalPort }}
+              protocol: TCP
+            {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "aiae-screenshot-builder-api.name" . }}-config
+          env:
+            {{- range $name, $secretKey := .Values.secretEnv }}
+            - name: {{ $name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "aiae-screenshot-builder-api.secretName" $ }}
+                  key: {{ $secretKey }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.startupPath }}
+              port: http
+            periodSeconds: {{ .Values.probes.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.startupFailureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.livenessPath }}
+              port: http
+            periodSeconds: {{ .Values.probes.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.livenessFailureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readinessPath }}
+              port: http
+            periodSeconds: {{ .Values.probes.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            # Chrome's shared memory; see shm in values.yaml.
+            - name: dshm
+              mountPath: /dev/shm
+            - name: output
+              mountPath: {{ .Values.persistence.mountPath }}
+            {{- if .Values.secretsManager.enabled }}
+            - name: secrets-store
+              mountPath: /mnt/secrets-store
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.shm.sizeLimit }}
+        {{- if .Values.persistence.enabled }}
+        - name: output
+          persistentVolumeClaim:
+            claimName: {{ include "aiae-screenshot-builder-api.name" . }}-data
+        {{- else }}
+        - name: output
+          emptyDir: {}
+        {{- end }}
+        {{- if .Values.secretsManager.enabled }}
+        - name: secrets-store
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ include "aiae-screenshot-builder-api.name" . }}-spc
+        {{- end }}

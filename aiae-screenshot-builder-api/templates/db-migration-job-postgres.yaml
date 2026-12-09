@@ -1,0 +1,81 @@
+{{- if .Values.migrations.enabled }}
+{{- $image := .Values.migrations.image }}
+{{- $repository := default .Values.image.repository $image.repository }}
+{{- $tag := default .Values.image.tag $image.tag }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "aiae-screenshot-builder-api.name" . }}-migrations
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "aiae-screenshot-builder-api.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database-migration
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "-15"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    {{- with .Values.serviceAccount.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "aiae-screenshot-builder-api.name" . }}-migrations-{{ default "bootstrap" $tag | trunc 20 | trimSuffix "-" }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "aiae-screenshot-builder-api.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/sync-wave: "-4"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    aiae.aidigital.tech/deployment-revision: {{ .Values.deploymentRevision | quote }}
+spec:
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  template:
+    metadata:
+      annotations:
+        aiae.aidigital.tech/deployment-revision: {{ .Values.deploymentRevision | quote }}
+      # Not selectorLabels: those would put this pod under the Deployment's selector, so the
+      # Service would count it as an application pod and route the Hub's calls to it.
+      labels:
+        app.kubernetes.io/name: {{ include "aiae-screenshot-builder-api.name" . }}-migrations
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: database-migration
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "aiae-screenshot-builder-api.name" . }}-migrations
+      containers:
+        - name: migrations
+          image: "{{ $repository }}:{{ $tag }}"
+          imagePullPolicy: {{ default .Values.image.pullPolicy $image.pullPolicy }}
+          # Runs in the image's WORKDIR /app, where alembic.ini and migrations/ are.
+          # migrations/env.py builds the database URL from POSTGRES_* itself, escaping
+          # a generated password correctly, so no URL is assembled in shell here.
+          # Plain assignments before the export: `export X="$(cat f)"` would hide a
+          # failed cat behind export's own exit status.
+          command:
+            - /bin/sh
+            - -ec
+          args:
+            - >-
+              POSTGRES_HOST="$(cat /mnt/secrets-store/POSTGRES_HOST)"
+              && POSTGRES_PORT="$(cat /mnt/secrets-store/POSTGRES_PORT)"
+              && POSTGRES_DB="$(cat /mnt/secrets-store/POSTGRES_DB)"
+              && POSTGRES_USER="$(cat /mnt/secrets-store/POSTGRES_USER)"
+              && POSTGRES_PASSWORD="$(cat /mnt/secrets-store/POSTGRES_PASSWORD)"
+              && export POSTGRES_HOST POSTGRES_PORT POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD
+              && exec alembic upgrade head
+          volumeMounts:
+            - name: secrets-store
+              mountPath: /mnt/secrets-store
+              readOnly: true
+      volumes:
+        - name: secrets-store
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ include "aiae-screenshot-builder-api.name" . }}-spc
+{{- end }}

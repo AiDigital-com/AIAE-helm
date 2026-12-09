@@ -50,6 +50,12 @@ secretEnv:
   CLERK_PUBLISHABLE_KEY: CLERK_PUBLISHABLE_KEY
   CLERK_SECRET_KEY: CLERK_SECRET_KEY
   GOOGLE_SERVICE_ACCOUNT_JSON: GOOGLE_SERVICE_ACCOUNT_JSON
+  # ES256 (P-256) private key, PKCS#8 PEM, the Hub signs its X-Hub-Assertion to
+  # Screenshot builder with. Its own key pair, not Presentation builder's: the
+  # public half is HUB_ASSERTION_PUBLIC_KEY in Screenshot builder's config. There
+  # is no HMAC fallback, so with SCREENSHOTS_MODE=http the Hub refuses to start
+  # without it.
+  SCREENSHOTS_ASSERTION_PRIVATE_KEY: SCREENSHOTS_ASSERTION_PRIVATE_KEY
   # HMAC key for the X-Hub-Assertion header this service signs when it calls
   # Pacing. The same value lives in Pacing's own secret as HUB_ASSERTION_SECRET;
   # it is the whole of the authentication between the two, so a mismatch is a
@@ -73,6 +79,11 @@ secretsManager:
     - CLERK_PUBLISHABLE_KEY
     - CLERK_SECRET_KEY
     - GOOGLE_SERVICE_ACCOUNT_JSON
+    # Must exist in the environment's operational-hub secret BEFORE an environment
+    # pins a chart revision with this line: the CSI driver fails the whole volume
+    # mount when a listed key is missing, which would stop the Hub, not only its
+    # Screenshots tab.
+    - SCREENSHOTS_ASSERTION_PRIVATE_KEY
     # Must exist in AIAE-DEV/operational-hub BEFORE this line is deployed: the
     # CSI driver resolves every key here by jmesPath and fails the whole volume
     # mount when one is missing, which would stop this running service rather

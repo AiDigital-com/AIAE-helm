@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "aiae-screenshot-builder-api.name" . }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "aiae-screenshot-builder-api.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    {{- if or .Values.service.exposePublicPort .Values.ingress.enabled (eq (int .Values.internalPort) 0) }}
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+    {{- end }}
+    {{- if gt (int .Values.internalPort) 0 }}
+    # In-cluster only: the Ingress names service.port, never this one.
+    - name: hub-internal
+      port: {{ .Values.service.internalPort }}
+      targetPort: hub-internal
+      protocol: TCP
+    {{- end }}
+  selector:
+    {{- include "aiae-screenshot-builder-api.selectorLabels" . | nindent 4 }}
