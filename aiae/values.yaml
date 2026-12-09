@@ -443,6 +443,11 @@ services:
       # (results/<campaign>/<job>/…). Terraform output screenshot_builder_runs_bucket;
       # credentials come from the IRSA role, the region from the IRSA webhook.
       HUB_S3_BUCKET: aiae-screenshot-builder-dev-runs-496336474487
+      # Spec 244: the DEV folder of the "Screenshot Report Builder" shared drive.
+      # The service keeps decks/, library/ and templates/ under it and creates
+      # them itself. Used only together with GOOGLE_SERVICE_ACCOUNT_JSON from the
+      # secret; without that key decks stay on the pod's disk.
+      SCREENSHOTS_DRIVE_FOLDER_ID: 1E40zLFReKXxuEBesXfDfA-mC1cCJuO-e
       # The residential pool in PROXY_URLS (from the secret) is used only with
       # this on, rotating evenly across reports.
       PROXY_POOL: "1"
