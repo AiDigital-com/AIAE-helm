@@ -35,10 +35,9 @@ source:
   # until that workflow has written a real one.
   presentationBuilderVersionsRevision: "795d4aeab0b2f20934d20a8baca2378f09b9f716"
   # Chart revision the Screenshot Report Builder was tested against. Its own key
-  # for the same reason as the ones above. PLACEHOLDER until the chart lands on
-  # AIAE-helm main: set it to that merge commit's SHA. The child application
-  # stays disabled until then, so the placeholder is never read.
-  screenshotBuilderChartRevision: "main"
+  # for the same reason as the ones above. Pinned 2026-12-09 to c65b5ea, the
+  # AIAE-helm merge of MPM_003 (#4) that added the chart.
+  screenshotBuilderChartRevision: "c65b5eaac3415f1eff7d6d87a593d2d57d001a9f"
   # Updated by the AIAE-screenshot-report-builder DEV workflow on every
   # deployment. Same rule: never read while the application is disabled.
   screenshotBuilderVersionsRevision: "main"
