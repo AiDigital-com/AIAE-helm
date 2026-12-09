@@ -9,18 +9,25 @@ destination:
 source:
   helmRepositoryUrl: ""
   versionsRepositoryUrl: ""
-  chartRevision: "eaf1cff81aa37be00ab30bea77ad95b90eb3e851"
-  operationalHubVersionsRevision: "8978873142436ea50d3cfb4abe453de4f320c071"
+  # Operational Hub's chart. Raised 2026-12-02 from eaf1cff to 2abbe2e: the only
+  # operational-hub-api change in that range mounts PRESENTATIONS_ASSERTION_PRIVATE_KEY
+  # from AIAE-DEV/operational-hub, so that key must exist there before this syncs.
+  # Raised 2026-12-07 to 5ec46f5: the chart stops mounting the legacy HMAC
+  # PRESENTATIONS_ASSERTION_SECRET, so the Hub signs builder calls with ES256 only.
+  # Raised 2026-12-09 to c65b5ea: the chart also mounts SCREENSHOTS_ASSERTION_PRIVATE_KEY
+  # (present in AIAE-DEV/operational-hub), needed by SCREENSHOTS_MODE=http below.
+  chartRevision: "c65b5eaac3415f1eff7d6d87a593d2d57d001a9f"
+  operationalHubVersionsRevision: "92bae44aa636d85e4589fb9db801e217c518d328"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
   aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
   # Updated by the AIAE-onboarding-platform DEV workflow on every deployment.
-  aiaeOnboardingVersionsRevision: "f2855217f6d5e8b8098980107b4f8df7c3da039a"
+  aiaeOnboardingVersionsRevision: "7b0a2ecd1090f56a13655f982d79f62000d851b9"
   # Chart revision Pacing was tested against. Its own key for the same reason as
   # the one above: raising a shared pin would re-sync a live application.
   paicingChartRevision: "01eb335bc0746d1e70cd807146e6cc6f03776057"
   # Updated by the AIAE-paicing DEV workflow on every deployment.
-  paicingVersionsRevision: "58da4f4292dbbd436038d7bce63edd21206da94b"
+  paicingVersionsRevision: "196c8111dfa5d64afee7bf3864f0f90799d0fa7c"
   # Chart revision the Presentation Builder was tested against. Its own key for
   # the same reason as the two above: raising a shared pin would re-sync a live
   # application that was never tested against the new chart.
@@ -29,11 +36,15 @@ source:
   # port (5001, Service 8081) and sets HUB_INTERNAL_PORT, so the builder accepts
   # the Hub's assertion on that port only. Moves together with the Hub's
   # PRESENTATIONS_BASE_URL below; needs a builder image with 6b38e31.
-  presentationBuilderChartRevision: "42da0968ea922e0913c53378958393d7f5fe6036"
+  #
+  # Raised 2026-12-07 to 5ec46f5: the only builder change in that range stops
+  # mounting the legacy HMAC HUB_ASSERTION_SECRET, so Hub assertions are checked
+  # with HUB_ASSERTION_PUBLIC_KEY only.
+  presentationBuilderChartRevision: "5ec46f5ec118ce1cdba3d956c09384d71d7c71b3"
   # Updated by the AIAE-presentation-builder DEV workflow on every deployment.
   # The placeholder below is never read: the child application stays disabled
   # until that workflow has written a real one.
-  presentationBuilderVersionsRevision: "795d4aeab0b2f20934d20a8baca2378f09b9f716"
+  presentationBuilderVersionsRevision: "03a794c7382df778fa704e7088bcc5efc8f52b78"
   # Chart revision the Screenshot Report Builder was tested against. Its own key
   # for the same reason as the ones above. Pinned 2026-12-09 to c65b5ea, the
   # AIAE-helm merge of MPM_003 (#4) that added the chart.
@@ -81,10 +92,13 @@ services:
       # the builder accepts the Hub's assertion on, and one the Ingress never
       # publishes. No /api suffix - the Hub adds the /api/v1/... paths itself.
       PRESENTATIONS_BASE_URL: http://aiae-presentation-builder-api.aiae-dev.svc.cluster.local:8081
-      # The Presentations tab and its admin call Presentation builder itself, signing each
-      # call with PRESENTATIONS_ASSERTION_SECRET from AIAE-DEV/operational-hub (equal to
-      # Presentation builder's HUB_ASSERTION_SECRET). Without that secret the Hub refuses
-      # to start in this mode.
+      # The Presentations tab and its admin call Presentation builder itself. Each call
+      # forwards the person's own Clerk JWT and an X-Hub-Assertion signed with ES256 by
+      # PRESENTATIONS_ASSERTION_PRIVATE_KEY from AIAE-DEV/operational-hub (its public half
+      # is HUB_ASSERTION_PUBLIC_KEY in Presentation builder's config below). While that
+      # key is empty the Hub falls back to the legacy PRESENTATIONS_ASSERTION_SECRET
+      # (equal to Presentation builder's HUB_ASSERTION_SECRET); without either it
+      # refuses to start in this mode.
       PRESENTATIONS_MODE: http
       # Screenshot builder runs in this namespace too. Same shape as Presentation
       # builder: the Hub calls the builder's internal port (Service 8081 ->
@@ -94,9 +108,8 @@ services:
       # Each call is signed with SCREENSHOTS_ASSERTION_PRIVATE_KEY from
       # AIAE-DEV/operational-hub (its own ES256 key; the public half is the
       # builder's HUB_ASSERTION_PUBLIC_KEY). There is no HMAC fallback: in http
-      # mode the Hub refuses to start without that key, so this line moves only
-      # together with a chartRevision that mounts it (AIAE-helm MPM_003, 44ebf5f,
-      # once on main) and after the key exists in the secret.
+      # mode the Hub refuses to start without that key. chartRevision c65b5ea
+      # mounts it; the key is in the secret since 2026-12-09.
       SCREENSHOTS_MODE: http
       # The run bucket the Hub presigns creative uploads and result downloads for;
       # the same bucket as Screenshot builder's HUB_S3_BUCKET below. No region:
@@ -261,6 +274,27 @@ services:
       # auto-shared with as a writer. Unchanged from the live Replit deployment.
       APP_ADMIN_EMAILS: alex.turner@aidigital.com
       SLIDES_SHARE_WITH_EMAILS: alex.turner@aidigital.com
+      # ── Operational Hub calls ────────────────────────────────────────────
+      # A Hub call proves the person with their own Clerk JWT, forwarded in
+      # Authorization, and the Hub's grant (campaign, can_edit, admin) with an
+      # ES256 X-Hub-Assertion whose sub must be that same person.
+      #
+      # The Hub's public key, base64 DER (no PEM armor, so it fits one line). Not a
+      # secret: the private half is PRESENTATIONS_ASSERTION_PRIVATE_KEY in
+      # AIAE-DEV/operational-hub and lives only there.
+      HUB_ASSERTION_PUBLIC_KEY: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE0UyVANxfETSSN7Twf0LMrsAE9jpeOStKN09VP1+gmWKv52vL9cdfnU61wcVTexHsllqjZINUBj+73opDRU8Bkg=="
+      # The Hub's frontend, trusted as the azp of the forwarded token. Matched
+      # exactly, like AUTH_AUTHORIZED_PARTIES; must equal the Hub's own
+      # AUTH_AUTHORIZED_PARTIES above, or every Hub call is a 401 once the Hub
+      # forwards the token.
+      HUB_USER_TOKEN_AUTHORIZED_PARTIES: "https://dfjozbcz9mj59.cloudfront.net"
+      # HUB_USER_TOKEN_ISSUER_URI stays unset: on DEV the Hub shares this app's
+      # Clerk instance, so the forwarded token is checked against this app's own
+      # issuer and its user ids are this app's.
+      #
+      # A Hub call without the person's token is refused. On since 2026-12-07,
+      # after the Hub started forwarding it on DEV (Hub #130).
+      HUB_REQUIRE_USER_TOKEN: "true"
       # ── Deck templates ───────────────────────────────────────────────────
       # DEV's own copies of the production templates, in the Presentation
       # Builder shared drive under DEV/Templates (folder
