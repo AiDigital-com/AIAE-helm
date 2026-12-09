@@ -425,7 +425,7 @@ services:
     # PASSWORD into the container and runs Alembic as a PreSync Job, so with this
     # empty POSTGRES_USER / POSTGRES_PASSWORD are never synced and both the pod
     # and the Job fail to start.
-    databaseCredentialsSecretArn: ""
+    databaseCredentialsSecretArn: arn:aws:secretsmanager:us-east-1:496336474487:secret:rds!db-2ca3f1d2-2afd-46be-be04-a3a8bd9784b3-2m1gX9
     # One headful Chrome + Xvfb + LibreOffice, one job at a time. The limit
     # covers the 2Gi memory-backed /dev/shm on top of the process memory.
     cpuRequest: "2"
