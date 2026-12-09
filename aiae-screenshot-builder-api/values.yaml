@@ -161,6 +161,11 @@ secretEnv:
   # the pool login and the pool IPs, neither of which may appear in git. Only
   # used while config PROXY_POOL=1.
   PROXY_URLS: PROXY_URLS
+  # Spec 244: key JSON of the application's own Google service account, which
+  # saves decks into the environment's shared-drive folder (config
+  # SCREENSHOTS_DRIVE_FOLDER_ID). Without it, or without the folder id, decks
+  # stay on the pod's disk.
+  GOOGLE_SERVICE_ACCOUNT_JSON: GOOGLE_SERVICE_ACCOUNT_JSON
 
 secretsManager:
   enabled: true
@@ -177,6 +182,9 @@ secretsManager:
     - SESSION_SECRET
     - HUB_ASSERTION_PUBLIC_KEY
     - PROXY_URLS
+    # Present in AIAE-DEV since 2026-12-09. AIAE-PROD must hold it before the
+    # service is enabled there.
+    - GOOGLE_SERVICE_ACCOUNT_JSON
   # Optional keys the code also reads. Leave them out until they exist in the
   # secret (see above), then add them here AND to secretEnv; each is inert when
   # unset:
