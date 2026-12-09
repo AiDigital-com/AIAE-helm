@@ -441,15 +441,11 @@ services:
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_27: 14CyCS1F0o3ux5F_cKIGP61bgxjDf_VStBkth0TDuIXs
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_28: 12HoLrzUcmAKNGVNAxzae6Szydfv4qT9jSLZXY7q6sUk
   screenshotBuilderApi:
-    # Registered DISABLED. Enable it only after (1) the chart is on AIAE-helm
-    # main and screenshotBuilderChartRevision pins that SHA, (2) the DEV workflow
-    # has published a real image tag and repinned
-    # screenshotBuilderVersionsRevision, and (3) AIAE-DEV/aiae-screenshot-builder
-    # holds every key the chart lists, POSTGRES_HOST / POSTGRES_PORT /
-    # POSTGRES_DB included (the CSI driver fails the whole mount on a missing
-    # one), and (4) databaseCredentialsSecretArn below is set. Pointing Argo CD at
-    # a tag that does not exist in ECR leaves it Degraded on ImagePullBackOff.
-    enabled: false
+    # Enabled 2026-12-09. Preconditions met: chart pinned to AIAE-helm main
+    # c65b5ea, image 1.0.0-snapshot-b458575f6398 in ECR and pinned through
+    # screenshotBuilderVersionsRevision, every key the chart lists present in
+    # AIAE-DEV/aiae-screenshot-builder, databaseCredentialsSecretArn set.
+    enabled: true
     imageRepository: 496336474487.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/screenshot-builder-application
     iamRoleArn: arn:aws:iam::496336474487:role/aiae-screenshot-builder-dev-application
     secretName: AIAE-DEV/aiae-screenshot-builder
