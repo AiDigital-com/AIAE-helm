@@ -484,3 +484,20 @@ services:
       # The residential pool in PROXY_URLS (from the secret) is used only with
       # this on, rotating evenly across reports.
       PROXY_POOL: "1"
+      # ── Operational Hub calls ────────────────────────────────────────────
+      # As for Presentation builder: a Hub call proves the person with their own
+      # Clerk JWT, forwarded in Authorization, and the Hub's grant (campaign,
+      # can_edit, admin) with the ES256 X-Hub-Assertion, whose sub must be that
+      # same person. The Hub's signing key alone cannot act for anyone.
+      #
+      # The Hub's Clerk instance (DEV). Unlike Presentation builder this service
+      # has no Clerk of its own, so the issuer is named; JWKS is
+      # <issuer>/.well-known/jwks.json.
+      HUB_USER_TOKEN_ISSUER_URI: "https://fit-grouse-8047.clerk.accounts.dev"
+      # The Hub's frontend, trusted as the azp of the forwarded token. Matched
+      # exactly; must equal the Hub's own AUTH_AUTHORIZED_PARTIES above, or every
+      # Hub call is a 401.
+      HUB_USER_TOKEN_AUTHORIZED_PARTIES: "https://dfjozbcz9mj59.cloudfront.net"
+      # A Hub call without the person's token is refused. The Hub image in DEV
+      # (04318ee, Hub #138) forwards it on every Screenshots call.
+      HUB_REQUIRE_USER_TOKEN: "true"
