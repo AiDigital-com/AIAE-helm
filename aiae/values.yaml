@@ -461,8 +461,18 @@ services:
     memoryRequest: 6Gi
     cpuLimit: "4"
     memoryLimit: 10Gi
-    storageClassName: ebs-gp3
-    storageSize: 30Gi
+    # /app/output is an emptyDir on the node's root disk (EKS Auto Mode node
+    # class: 80Gi gp3, ~71Gi allocatable), so it is lost with the pod. What is
+    # left on it is scratch and caches: job directories (swept after
+    # JOB_DIR_TTL_DAYS), Drive download caches, staging files, logs. Hetzner
+    # measured 1-3 GB of job directories a week (spec 193); the limit covers that
+    # plus the Drive caches, Chrome's and LibreOffice's writes to the container
+    # layer, and logs. Above the limit the kubelet evicts the pod, which kills a
+    # running job and empties the directory, so it is generous on purpose. The
+    # request reserves the space on the node at scheduling. Disk, not memory: a
+    # Memory medium would be charged to memoryLimit, which Chrome needs.
+    ephemeralStorageRequest: 10Gi
+    ephemeralStorageLimit: 25Gi
     config:
       HEADLESS: "false"
       # Must equal the chart's containerPort (5000, Presentation builder's).
@@ -475,7 +485,8 @@ services:
       # Spec 244: the DEV folder of the "Screenshot Report Builder" shared drive.
       # The service keeps decks/, library/ and templates/ under it and creates
       # them itself. Used only together with GOOGLE_SERVICE_ACCOUNT_JSON from the
-      # secret; without that key decks stay on the pod's disk.
+      # secret; without that key decks stay on the pod's disk, which is an
+      # emptyDir here: they would be lost with the pod. Do not remove either.
       SCREENSHOTS_DRIVE_FOLDER_ID: 1E40zLFReKXxuEBesXfDfA-mC1cCJuO-e
       # The residential pool in PROXY_URLS (from the secret) is used only with
       # this on, rotating evenly across reports.

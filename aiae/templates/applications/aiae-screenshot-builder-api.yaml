@@ -36,8 +36,10 @@ spec:
           # from it, as in Presentation builder; it must be set before enabling.
           - name: secretsManager.databaseCredentialsSecret.awsSecretName
             value: {{ .Values.services.screenshotBuilderApi.databaseCredentialsSecretArn | quote }}
-          # Exactly one: one browser job at a time and an in-memory job registry,
-          # on a ReadWriteOnce volume a second pod could not attach anyway.
+          # Exactly one: one browser job at a time, and the job registry, the
+          # browser lock and the curation state live in process memory, so a run
+          # started on one pod must be curated by the same pod. The volume no
+          # longer pins this (it is an emptyDir); the application does.
           - name: replicaCount
             value: "1"
           - name: resources.requests.cpu
@@ -48,10 +50,19 @@ spec:
             value: {{ .Values.services.screenshotBuilderApi.cpuLimit | quote }}
           - name: resources.limits.memory
             value: {{ .Values.services.screenshotBuilderApi.memoryLimit | quote }}
-          - name: persistence.storageClassName
-            value: {{ .Values.services.screenshotBuilderApi.storageClassName | quote }}
-          - name: persistence.size
-            value: {{ .Values.services.screenshotBuilderApi.storageSize | quote }}
+          # /app/output is an emptyDir on the node's disk, not an EBS claim: every
+          # durable tenant has left it (decks, library, templates and logos for
+          # Google Drive, specs 244/245/248; the proxy pool for the database,
+          # spec 247). The chart renders `emptyDir: {}` when persistence is off.
+          - name: persistence.enabled
+            value: "false"
+          # The emptyDir has no sizeLimit of its own in this chart; the
+          # container's ephemeral-storage limit bounds it (the kubelet counts
+          # emptyDir, writable layer and logs together and evicts the pod above it).
+          - name: resources.requests.ephemeral-storage
+            value: {{ .Values.services.screenshotBuilderApi.ephemeralStorageRequest | quote }}
+          - name: resources.limits.ephemeral-storage
+            value: {{ .Values.services.screenshotBuilderApi.ephemeralStorageLimit | quote }}
           # No Ingress exists in this chart: the Hub is the only caller and
           # reaches the internal port through the Service DNS name.
           {{- range $name, $value := .Values.services.screenshotBuilderApi.config }}
