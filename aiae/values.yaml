@@ -44,7 +44,7 @@ source:
   # chartRevision so Operational Hub's pin is never moved by this application.
   aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
   # Updated by release-prod.yml on every production release.
-  aiaeOnboardingVersionsRevision: "708b4f4de1747901c8714b96044bfff63e9e321f"
+  aiaeOnboardingVersionsRevision: "9e208bf411130f7f185e465784269ad70cf286f6"
   # Chart revision Pacing was tested against. Its own key for the same reason as
   # the two above: raising a shared pin would re-sync a live application.
   paicingChartRevision: "01eb335bc0746d1e70cd807146e6cc6f03776057"
