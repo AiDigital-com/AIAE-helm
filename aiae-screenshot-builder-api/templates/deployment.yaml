@@ -100,7 +100,12 @@ spec:
             claimName: {{ include "aiae-screenshot-builder-api.name" . }}-data
         {{- else }}
         - name: output
+          {{- if .Values.persistence.emptyDirSizeLimit }}
+          emptyDir:
+            sizeLimit: {{ .Values.persistence.emptyDirSizeLimit }}
+          {{- else }}
           emptyDir: {}
+          {{- end }}
         {{- end }}
         {{- if .Values.secretsManager.enabled }}
         - name: secrets-store
