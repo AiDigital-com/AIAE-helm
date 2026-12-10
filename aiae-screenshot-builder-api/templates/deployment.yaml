@@ -20,6 +20,9 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         aiae.aidigital.tech/deployment-revision: {{ .Values.deploymentRevision | quote }}
+        {{- range $key, $value := omit .Values.podAnnotations "checksum/config" "aiae.aidigital.tech/deployment-revision" }}
+        {{ $key }}: {{ $value | quote }}
+        {{- end }}
       labels:
         {{- include "aiae-screenshot-builder-api.selectorLabels" . | nindent 8 }}
     spec:

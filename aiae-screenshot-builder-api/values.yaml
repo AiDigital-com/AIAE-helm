@@ -266,6 +266,26 @@ resources:
     cpu: "4"
     memory: 10Gi
 
+# Extra annotations on the pod template, next to the chart's own checksum/config
+# and aiae.aidigital.tech/deployment-revision (those two keys are the chart's and
+# are ignored here). Values are rendered quoted. Empty by default.
+#
+# Where the output is an emptyDir (persistence.enabled: false), set
+#   karpenter.sh/do-not-disrupt: "true"
+# A voluntary move of the pod there kills the running browser job AND wipes
+# /app/output with it. On EKS Auto Mode (Karpenter v1) the annotation:
+#   * keeps the node out of consolidation entirely;
+#   * makes drift (a new Auto Mode AMI, roughly weekly), expiration
+#     (expireAfter) and a deleted NodeClaim wait for the pod during the drain,
+#     but only up to the NodePool's terminationGracePeriod (Auto Mode default
+#     24h): then the pod is deleted anyway, job or no job. Restart it yourself
+#     while idle inside that window to choose the moment;
+#   * does nothing against a node failure, node auto repair, a spot
+#     interruption, or a deploy (Recreate, see strategy above).
+# Unlike a PDB (see the top of this file) it does not block a plain
+# `kubectl drain`, and it holds a node for at most terminationGracePeriod.
+podAnnotations: {}
+
 # Chrome forks renderers, zygotes and crashpad handlers. The Hetzner compose
 # file runs tini (`init: true`) so dead children are reaped; without a reaper
 # <defunct> chrome zombies pile up across jobs until launches hang. Sharing the
