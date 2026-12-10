@@ -72,6 +72,18 @@ source:
   # Written by the Presentation Builder's production release. Never read while
   # services.presentationBuilderApi.enabled is false.
   presentationBuilderVersionsRevision: "36c4444cb8ad511a8b51fcced57cbe7d146992fd"
+  # Chart revision the Screenshot Report Builder runs on DEV since 2026-12-11.
+  # Its own key for the same reason as the ones above. b576623 is the AIAE-helm
+  # main merge of #9: on top of c65b5ea (the MPM_003 merge that added the chart,
+  # `emptyDir: {}` for /app/output when persistence is off) it takes
+  # podAnnotations and persistence.emptyDirSizeLimit, both used below.
+  screenshotBuilderChartRevision: "b576623b7261bc87ea6f73e3825d125a617b4f72"
+  # Written by the builder's release-prod.yml (AIAE-screenshot-report-builder)
+  # on every production release. Deliberately NOT a real commit until then: an
+  # empty targetRevision would make Argo read AIAE-helm-versions HEAD, which
+  # may hold a DEV snapshot tag that does not exist in the PROD ECR. Never read
+  # while services.screenshotBuilderApi.enabled is false.
+  screenshotBuilderVersionsRevision: "TODO-written-by-release-prod.yml"
 services:
   operationalHubApi:
     enabled: true
@@ -495,3 +507,95 @@ services:
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_26: 1OirTdwRCQRirkajCu1Du1T8mMB5-j8ddEAsYQ369NEw
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_27: 1ZGawPXl6T8ykj3oJhLnO0izGzbG5FARf9osh4k8vxxc
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_28: 1nzXXui4QXcLWdKi2e8cDzXkU-fx4V_3vjbJ2dErqaQE
+  screenshotBuilderApi:
+    # NOT enabled. This block is inert until `enabled` flips; it exists so the
+    # PROD values can be reviewed before anything runs. DEV was introduced the
+    # same way. Preconditions for enabling (each checked, see the rollout in
+    # the builder repo's PROD plan):
+    #   * AIAE-aws-infra env/prod.tfvars enable_screenshot_builder applied
+    #     (ECR repository, RDS, runs bucket, IRSA role, secret container);
+    #   * a release-prod.yml run has pushed 1.0.0-<sha> to the PROD ECR and
+    #     written screenshotBuilderVersionsRevision above;
+    #   * every key the chart lists (secretsManager.keys: POSTGRES_HOST,
+    #     POSTGRES_PORT, POSTGRES_DB, SESSION_SECRET, HUB_ASSERTION_PUBLIC_KEY,
+    #     PROXY_URLS, GOOGLE_SERVICE_ACCOUNT_JSON) present in
+    #     AIAE-PRD/aiae-screenshot-builder - a missing key fails the whole CSI
+    #     mount and the pod never starts;
+    #   * databaseCredentialsSecretArn and POSTGRES_SECRET_ARN set below.
+    # None of the values below are DEV's: account 125093118532, aiae-prod,
+    # the PROD bucket, the PROD Drive folder and the PROD Hub's Clerk.
+    enabled: false
+    imageRepository: 125093118532.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/screenshot-builder-application
+    iamRoleArn: arn:aws:iam::125093118532:role/aiae-screenshot-builder-prod-application
+    secretName: AIAE-PRD/aiae-screenshot-builder
+    # The RDS-managed rds!db-... secret ARN of the PROD Screenshot Builder
+    # database: Terraform output screenshot_builder_database_master_secret_arn
+    # after the PROD apply. REQUIRED before enabling: the chart always injects
+    # POSTGRES_USER / POSTGRES_PASSWORD from it into the container and the
+    # Alembic PreSync Job.
+    databaseCredentialsSecretArn: "TODO-operator: terraform output screenshot_builder_database_master_secret_arn (PROD)"
+    # One headful Chrome + Xvfb + LibreOffice, one job at a time, as on DEV.
+    # The limit covers the 2Gi memory-backed /dev/shm on top of the process
+    # memory. One replica is fixed by the application template, not here.
+    cpuRequest: "2"
+    memoryRequest: 6Gi
+    cpuLimit: "4"
+    memoryLimit: 10Gi
+    # /app/output is an emptyDir on the node's root disk (AIAE-helm #8 on DEV):
+    # scratch and caches only - decks, library, templates and logos are on
+    # Google Drive (specs 244/245/248), the proxy pool in the database (247),
+    # finished runs mirrored to S3 (249). Above the limit the kubelet evicts
+    # the pod, so the limit is generous; the request reserves node disk.
+    ephemeralStorageRequest: 10Gi
+    ephemeralStorageLimit: 25Gi
+    # Caps the emptyDir itself below the container's ephemeral-storage limit, so
+    # a runaway /app/output is stopped by its own limit (as on DEV since
+    # 2026-12-11, AIAE-helm #11).
+    emptyDirSizeLimit: 20Gi
+    # karpenter.sh/do-not-disrupt: EKS Auto Mode's consolidation moved the lone
+    # DEV Hub pod three times on 2026-12-11 (Screenshot builder spec 252, D1).
+    # Here an eviction kills a running browser job and the in-memory job
+    # registry, and a second replica does not fit. Stops consolidation of this
+    # pod's node only; drift and expiry still evict it, at the latest after the
+    # NodePool's terminationGracePeriod.
+    doNotDisrupt: true
+    config:
+      HEADLESS: "false"
+      # Must equal the chart's containerPort.
+      PORT: "5000"
+      DEV_AUTH: "false"
+      # Spec 243 §3 / 249: creatives, published results and job mirrors.
+      # Terraform output screenshot_builder_runs_bucket (PROD). Credentials from
+      # the IRSA role, the region from the IRSA webhook.
+      HUB_S3_BUCKET: aiae-screenshot-builder-prod-runs-125093118532
+      # Spec 244: the PROD folder of the "Screenshot Report Builder" shared
+      # drive (read 2026-12-10; DEV's folder is a different id). Used only
+      # together with GOOGLE_SERVICE_ACCOUNT_JSON from the secret; without it
+      # decks stay on the emptyDir and are lost with the pod.
+      SCREENSHOTS_DRIVE_FOLDER_ID: 16YnHohyAxS-MkR2QgE1b0kqGtyjlmYCh
+      # The residential pool in PROXY_URLS (from the secret) is used only with
+      # this on. Without a pool Chrome egresses from AWS and display visits
+      # come back empty (DEV before 2026-12-10: 0 slides of 21).
+      PROXY_POOL: "1"
+      # AUDIO_MODE (spec 186, the audio channel; on DEV since 2026-12-11,
+      # AIAE-helm #12) is left out on purpose: whether the beta offers Audio is
+      # an open product decision (spec 253 §5). Unset = off.
+      # Spec 246: on a refused login the service re-reads the rotated password
+      # from this secret. The same ARN as databaseCredentialsSecretArn above.
+      POSTGRES_SECRET_ARN: "TODO-operator: same ARN as databaseCredentialsSecretArn"
+      # ── Operational Hub calls ────────────────────────────────────────────
+      # The person's own Clerk JWT plus the Hub's ES256 X-Hub-Assertion. The
+      # public half of the Hub's PROD SCREENSHOTS key is HUB_ASSERTION_PUBLIC_KEY
+      # in AIAE-PRD/aiae-screenshot-builder (secret, not here); its private half
+      # is SCREENSHOTS_ASSERTION_PRIVATE_KEY in AIAE-PRD/operational-hub. A PROD
+      # pair of its own: not DEV's, not Presentation builder's.
+      #
+      # The PROD Hub's Clerk instance - the same issuer Presentation builder's
+      # PROD block names for Hub calls above.
+      HUB_USER_TOKEN_ISSUER_URI: https://clerk.aidigital.tech
+      # The PROD Hub frontend; must equal operationalHubApi
+      # AUTH_AUTHORIZED_PARTIES above, or every Hub call is a 401.
+      HUB_USER_TOKEN_AUTHORIZED_PARTIES: "https://aiae-operational-hub.aidigital.tech"
+      # The PROD Hub image (1.0.0-c8cf235fb955 on 2026-12-11) contains 04318ee (Hub #138),
+      # which forwards the token on every Screenshots call.
+      HUB_REQUIRE_USER_TOKEN: "true"
