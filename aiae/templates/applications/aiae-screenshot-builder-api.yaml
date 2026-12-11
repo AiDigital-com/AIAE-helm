@@ -1,0 +1,89 @@
+{{- if .Values.services.screenshotBuilderApi.enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aiae-screenshot-builder-api-{{ .Values.env }}
+  namespace: {{ .Values.const.argoNamespace }}
+  finalizers:
+    - {{ .Values.const.finalizer }}
+spec:
+  project: {{ .Values.appProject }}-{{ .Values.env }}
+  destination:
+    server: {{ .Values.destination.server | quote }}
+    namespace: {{ .Values.destination.namespace }}
+  sources:
+    - repoURL: {{ .Values.source.helmRepositoryUrl | quote }}
+      # Deliberately NOT .Values.source.chartRevision: that value is shared with
+      # Operational Hub, and raising it to pick up this application's chart would
+      # move a live application's pin and force it to re-sync. Each application
+      # pins the chart revision it was tested against.
+      targetRevision: {{ .Values.source.screenshotBuilderChartRevision | quote }}
+      path: aiae-screenshot-builder-api
+      helm:
+        parameters:
+          - name: environment
+            value: {{ .Values.env | quote }}
+          - name: namespace
+            value: {{ .Values.destination.namespace | quote }}
+          - name: image.repository
+            value: {{ .Values.services.screenshotBuilderApi.imageRepository | quote }}
+          - name: serviceAccount.annotations.eks\.amazonaws\.com/role-arn
+            value: {{ .Values.services.screenshotBuilderApi.iamRoleArn | quote }}
+          - name: secretsManager.awsSecretName
+            value: {{ .Values.services.screenshotBuilderApi.secretName | quote }}
+          # The RDS-managed master user secret. POSTGRES_USER / POSTGRES_PASSWORD
+          # reach the container (secretEnv) and the Alembic PreSync Job (files)
+          # from it, as in Presentation builder; it must be set before enabling.
+          - name: secretsManager.databaseCredentialsSecret.awsSecretName
+            value: {{ .Values.services.screenshotBuilderApi.databaseCredentialsSecretArn | quote }}
+          # Exactly one: one browser job at a time, and the job registry, the
+          # browser lock and the curation state live in process memory, so a run
+          # started on one pod must be curated by the same pod. The volume no
+          # longer pins this (it is an emptyDir); the application does.
+          - name: replicaCount
+            value: "1"
+          - name: resources.requests.cpu
+            value: {{ .Values.services.screenshotBuilderApi.cpuRequest | quote }}
+          - name: resources.requests.memory
+            value: {{ .Values.services.screenshotBuilderApi.memoryRequest | quote }}
+          - name: resources.limits.cpu
+            value: {{ .Values.services.screenshotBuilderApi.cpuLimit | quote }}
+          - name: resources.limits.memory
+            value: {{ .Values.services.screenshotBuilderApi.memoryLimit | quote }}
+          # /app/output is an emptyDir on the node's disk, not an EBS claim: every
+          # durable tenant has left it (decks, library, templates and logos for
+          # Google Drive, specs 244/245/248; the proxy pool for the database,
+          # spec 247). The chart renders `emptyDir: {}` when persistence is off.
+          - name: persistence.enabled
+            value: "false"
+          # The container's ephemeral-storage limit bounds emptyDir, writable layer
+          # and logs together (the kubelet evicts the pod above it); the emptyDir
+          # also has its own sizeLimit below it.
+          - name: persistence.emptyDirSizeLimit
+            value: {{ .Values.services.screenshotBuilderApi.emptyDirSizeLimit | quote }}
+          {{- if .Values.services.screenshotBuilderApi.doNotDisrupt }}
+          - name: podAnnotations.karpenter\.sh/do-not-disrupt
+            value: "true"
+          {{- end }}
+          - name: resources.requests.ephemeral-storage
+            value: {{ .Values.services.screenshotBuilderApi.ephemeralStorageRequest | quote }}
+          - name: resources.limits.ephemeral-storage
+            value: {{ .Values.services.screenshotBuilderApi.ephemeralStorageLimit | quote }}
+          # No Ingress exists in this chart: the Hub is the only caller and
+          # reaches the internal port through the Service DNS name.
+          {{- range $name, $value := .Values.services.screenshotBuilderApi.config }}
+          - name: config.{{ $name }}
+            value: {{ $value | quote }}
+          {{- end }}
+        valueFiles:
+          - $versions/aiae-screenshot-builder-api/values.yaml
+    - repoURL: {{ .Values.source.versionsRepositoryUrl | quote }}
+      targetRevision: {{ .Values.source.screenshotBuilderVersionsRevision | quote }}
+      ref: versions
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+{{- end }}
