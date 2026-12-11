@@ -17,7 +17,7 @@ source:
   # Raised 2026-12-09 to c65b5ea: the chart also mounts SCREENSHOTS_ASSERTION_PRIVATE_KEY
   # (present in AIAE-DEV/operational-hub), needed by SCREENSHOTS_MODE=http below.
   chartRevision: "c65b5eaac3415f1eff7d6d87a593d2d57d001a9f"
-  operationalHubVersionsRevision: "2cec6b3faf246b090bca1a6cf03c1a68051dac97"
+  operationalHubVersionsRevision: "04d39981bdbae471bfc52f8856b38d9f03dd422e"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
   aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
