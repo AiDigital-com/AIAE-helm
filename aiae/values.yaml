@@ -38,7 +38,14 @@ source:
   # the whole secret mount fails.
   # Raised 2026-12-08 to 5ec46f5: the chart stops mounting the legacy HMAC
   # PRESENTATIONS_ASSERTION_SECRET, so the Hub signs builder calls with ES256 only.
-  chartRevision: "5ec46f5ec118ce1cdba3d956c09384d71d7c71b3"
+  # Raised 2026-12-11 to c65b5ea, as on DEV since 2026-12-09: the only
+  # operational-hub-api change in that range mounts
+  # SCREENSHOTS_ASSERTION_PRIVATE_KEY from AIAE-PRD/operational-hub, the Hub's
+  # own PROD ES256 key for Screenshot builder calls (PKCS#8 PEM; not DEV's key,
+  # not the PRESENTATIONS one). Present in that secret since 2026-12-11 and
+  # checked to pair with HUB_ASSERTION_PUBLIC_KEY in
+  # AIAE-PRD/aiae-screenshot-builder; a missing key would fail the whole mount.
+  chartRevision: "c65b5eaac3415f1eff7d6d87a593d2d57d001a9f"
   operationalHubVersionsRevision: "071d07333097169ecc10010354d31fde639798f9"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
@@ -139,6 +146,20 @@ services:
       # refuses to start in this mode without either, and a Hub image older than
       # 55f44f7 refuses the mode itself.
       PRESENTATIONS_MODE: http
+      # Screenshot builder runs in this namespace too. The Hub calls its
+      # internal port: Service 8081 -> container HUB_INTERNAL_PORT, the only
+      # port that accepts the Hub's assertion, never published by an Ingress.
+      # No /api suffix - the Hub adds the paths itself.
+      SCREENSHOTS_BASE_URL: http://aiae-screenshot-builder-api.aiae-prod.svc.cluster.local:8081
+      # Each call is signed with SCREENSHOTS_ASSERTION_PRIVATE_KEY (mounted by
+      # chartRevision c65b5ea above). In http mode the Hub refuses to start
+      # without the key; there is no HMAC fallback.
+      SCREENSHOTS_MODE: http
+      # The PROD run bucket the Hub presigns creative uploads and result
+      # downloads for; the same bucket as Screenshot builder's HUB_S3_BUCKET
+      # (Terraform output screenshot_builder_runs_bucket). No region: the IRSA
+      # webhook supplies it.
+      SCREENSHOTS_S3_BUCKET: aiae-screenshot-builder-prod-runs-125093118532
   aiaeOnboardingApi:
     enabled: true
     imageRepository: 125093118532.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/onboarding-platform-application
@@ -508,23 +529,17 @@ services:
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_27: 1ZGawPXl6T8ykj3oJhLnO0izGzbG5FARf9osh4k8vxxc
       EXTERNAL_GOOGLE_CHARTS_DISTTEMPLATESHEETIDS_28: 1nzXXui4QXcLWdKi2e8cDzXkU-fx4V_3vjbJ2dErqaQE
   screenshotBuilderApi:
-    # NOT enabled. This block is inert until `enabled` flips; it exists so the
-    # PROD values can be reviewed before anything runs. DEV was introduced the
-    # same way. Preconditions for enabling (each checked, see the rollout in
-    # the builder repo's PROD plan):
-    #   * AIAE-aws-infra env/prod.tfvars enable_screenshot_builder applied
-    #     (ECR repository, RDS, runs bucket, IRSA role, secret container);
-    #   * a release-prod.yml run has pushed 1.0.0-<sha> to the PROD ECR and
-    #     written screenshotBuilderVersionsRevision above;
-    #   * every key the chart lists (secretsManager.keys: POSTGRES_HOST,
-    #     POSTGRES_PORT, POSTGRES_DB, SESSION_SECRET, HUB_ASSERTION_PUBLIC_KEY,
-    #     PROXY_URLS, GOOGLE_SERVICE_ACCOUNT_JSON) present in
-    #     AIAE-PRD/aiae-screenshot-builder - a missing key fails the whole CSI
-    #     mount and the pod never starts;
-    #   * databaseCredentialsSecretArn and POSTGRES_SECRET_ARN set below.
+    # Enabled 2026-12-11. Preconditions, each checked that day:
+    #   * AIAE-aws-infra #17 applied to PROD (ECR repository, RDS, runs bucket,
+    #     IRSA role, secret container); a plan after it shows no changes;
+    #   * release-prod.yml run 48850620720 pushed 1.0.0-2fd15a1ce0a7 to the PROD
+    #     ECR and wrote screenshotBuilderVersionsRevision above;
+    #   * every key the chart lists present and non-empty in
+    #     AIAE-PRD/aiae-screenshot-builder, POSTGRES_HOST the PROD instance;
+    #   * databaseCredentialsSecretArn and POSTGRES_SECRET_ARN set below (#14).
     # None of the values below are DEV's: account 125093118532, aiae-prod,
     # the PROD bucket, the PROD Drive folder and the PROD Hub's Clerk.
-    enabled: false
+    enabled: true
     imageRepository: 125093118532.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/screenshot-builder-application
     iamRoleArn: arn:aws:iam::125093118532:role/aiae-screenshot-builder-prod-application
     secretName: AIAE-PRD/aiae-screenshot-builder
