@@ -61,13 +61,17 @@ services:
     secretName: AIAE-DEV/operational-hub
     databaseCredentialsSecretArn: arn:aws:secretsmanager:us-east-1:496336474487:secret:rds!db-82eba1a9-9e5c-44ed-a520-8daf44a00eb3-3mlEJZ
     host: ""
-    replicaCount: 1
-    minReplicas: 1
-    maxReplicas: 1
-    # A single-replica DEV deployment gains nothing from a PodDisruptionBudget,
-    # and minAvailable=1 against 1 replica makes the pod non-evictable, which
-    # blocks EKS Auto Mode from consolidating or recycling the node.
-    podDisruptionBudgetEnabled: false
+    # Two replicas, as in prod. With one, EKS Auto Mode's consolidation evicted
+    # the only pod ("Underutilized") three times on 2026-12-11, after deploys,
+    # and the Hub answered 503/504 for ~35 s each time: a run page lost contact
+    # and an upload failed. The chart's PodDisruptionBudget (minAvailable: 1)
+    # against two replicas leaves one allowed disruption, so a node can still be
+    # consolidated or recycled, one pod at a time, while the other serves.
+    # The schedulers already run once per firing across nodes (SyncLockGuard).
+    replicaCount: 2
+    minReplicas: 2
+    maxReplicas: 2
+    podDisruptionBudgetEnabled: true
     config:
       SPRING_PROFILES_ACTIVE: eks
       PORT: "5000"
