@@ -507,6 +507,13 @@ services:
       # The residential pool in PROXY_URLS (from the secret) is used only with
       # this on, rotating evenly across reports.
       PROXY_POOL: "1"
+      # Spec 186: the audio channel (web radio players carrying the client's ad;
+      # the engine answers the player's ad request inside Chrome, so it needs
+      # nothing outside the pod). Its one remaining rollout flag, on for every
+      # user here: AUDIO_MODE_USERS stays unset, and through the Hub the pass,
+      # not a Google session, names the user. Off until 2026-12-11, so DEV
+      # acceptance (Screenshot builder spec 252, item 8) could not run it.
+      AUDIO_MODE: "1"
       # Spec 246: RDS rotates the managed password every 7 days and the container's
       # POSTGRES_PASSWORD keeps the old one. On a refused login the service re-reads
       # it from this secret (the IRSA role can read it), then from the CSI file.
