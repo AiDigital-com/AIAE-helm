@@ -16,23 +16,29 @@ image:
 #     and NO pdb.yaml. The application runs one browser job at a time and keeps
 #     its job registry, the browser lock and the curation state in process
 #     memory: a run started on one pod must be curated by the same pod. A second
-#     replica would split that state, and the ReadWriteOnce volume below could
-#     not be attached by it anyway. A PDB with minAvailable 1 against a single
+#     replica would split that state. This holds whatever the output volume is
+#     (a ReadWriteOnce claim or an emptyDir, see persistence below). A PDB with minAvailable 1 against a single
 #     replica would make the pod non-evictable and block every node drain.
 #   * strategy is Recreate, not RollingUpdate (see below).
 #   * the migrations run Alembic from the application image, not Liquibase from
 #     a separate image (see migrations below).
-#   * extra pieces PB does not need: a persistent output volume, a
-#     memory-backed /dev/shm for Chrome, and a shared process namespace.
+#   * extra pieces PB does not need: an output volume (an EBS claim or an
+#     emptyDir), a memory-backed /dev/shm for Chrome, and a shared process
+#     namespace.
 
 # ─── Topology ────────────────────────────────────────────────────────────────
 # ONE replica, and not a tuning choice (see above).
 replicaCount: 1
 
-# Recreate, NOT RollingUpdate: a RollingUpdate starts the new pod before the old
-# one stops, and with a ReadWriteOnce volume the new pod cannot attach until the
-# old one releases it, so the rollout deadlocks. A deploy therefore kills a
-# running job — the same trade the Hetzner site makes on every push.
+# Recreate, NOT RollingUpdate. With the ReadWriteOnce claim a RollingUpdate
+# deadlocks: the new pod cannot attach the volume until the old one releases it.
+# With an emptyDir it would not deadlock, and it is still the wrong choice: for
+# the overlap the Service sends the Hub's status polls and curation calls to
+# whichever pod answers, while the job and its registry live in only one of them,
+# and two headful Chromes would run at once against a single-job proxy and memory
+# budget. The old pod's running job dies at the end of the overlap anyway. A
+# deploy therefore kills a running job — the same trade the Hetzner site makes on
+# every push.
 strategy:
   type: Recreate
 
@@ -76,15 +82,20 @@ config:
   # Hetzner compose file defaults it to false; here it must be said explicitly.
   DEV_AUTH: "false"
   LOG_LEVEL: INFO
-  # WARNING+ also to a file on the persistent volume, so an error outlives the
-  # pod a deploy replaces (spec 212). Same path as docker-compose.yml.
+  # WARNING+ also to a file under the output volume (spec 212). Same path as
+  # docker-compose.yml. With the EBS claim it outlives the pod a deploy
+  # replaces; with persistence off it lives only as long as the pod, and the
+  # stdout JSON log is the only record past that.
   APP_ERROR_LOG: /app/output/applogs/errors.log
   # Spec 172: every wizard deck is kept; the operator's Hetzner value.
   SAVED_REPORTS_PER_USER: "30"
   # api/app.py evicts the oldest idle job directories while the output volume
   # has less than this free. Its default (10 GB) assumes the Hetzner disk; on a
   # volume of persistence.size it must stay well below that size, or every job
-  # directory older than the job TTL is swept on the next pass.
+  # directory older than the job TTL is swept on the next pass. With persistence
+  # off the free space it reads is the node's root disk, shared with images and
+  # other pods: the floor then guards the node, and the pod's own ceiling is
+  # its ephemeral-storage limit (see persistence below).
   JOB_DIR_MIN_FREE_GB: "5"
   JOB_DIR_TTL_DAYS: "7"
   # Hub pass verification (api/hub_auth.py). The code defaults are named here so
@@ -103,15 +114,31 @@ config:
 shm:
   sizeLimit: 2Gi
 
-# ─── Persistent output volume ────────────────────────────────────────────────
+# ─── Output volume ───────────────────────────────────────────────────────────
 # Everything the application writes lives under /app/output (config/settings.py
-# OUTPUT_DIR): job directories and finished decks (jobs/), the persistent browser
-# profile whose cookies the engine replays (.browser_profile/storage_state.json),
-# saved reports, per-user deck templates, the media library, logos, message
-# attachments, job logs and the error log. Without this volume every deploy
-# would wipe them all.
+# OUTPUT_DIR): job directories and the decks built in them (jobs/), the browser
+# profile (.browser_profile/storage_state.json), job logs and the error log, and,
+# when Google Drive is NOT configured, saved reports, deck templates, the
+# creative library and logos.
+#
+# enabled: true  — an EBS claim (below) that survives a deploy. Needed wherever
+#                  those user stores are still on disk.
+# enabled: false — an emptyDir on the node's disk, lost with the pod. Only for
+#                  an environment where GOOGLE_SERVICE_ACCOUNT_JSON and
+#                  SCREENSHOTS_DRIVE_FOLDER_ID are both set and the database is
+#                  configured: the builder then keeps decks, the library,
+#                  templates and logos in Drive (specs 244, 245, 248) and the
+#                  proxy pool in the database (spec 247), and what remains here
+#                  is scratch and caches. A deploy then also drops finished job
+#                  directories, so a run cannot be re-curated or its zips
+#                  downloaded after the pod is replaced. Set
+#                  resources.*.ephemeral-storage with it: the kubelet evicts the
+#                  pod above that limit, emptyDir included.
 persistence:
   enabled: true
+  # Only with enabled: false. Empty: no sizeLimit on the emptyDir, which is then
+  # bounded by the container's ephemeral-storage limit alone.
+  emptyDirSizeLimit: ""
   # Created by the platform's cluster-bootstrap chart. The pre-existing `gp2`
   # class names a provisioner Kubernetes removed in 1.27 and can never bind.
   storageClassName: ebs-gp3
@@ -238,6 +265,26 @@ resources:
   limits:
     cpu: "4"
     memory: 10Gi
+
+# Extra annotations on the pod template, next to the chart's own checksum/config
+# and aiae.aidigital.tech/deployment-revision (those two keys are the chart's and
+# are ignored here). Values are rendered quoted. Empty by default.
+#
+# Where the output is an emptyDir (persistence.enabled: false), set
+#   karpenter.sh/do-not-disrupt: "true"
+# A voluntary move of the pod there kills the running browser job AND wipes
+# /app/output with it. On EKS Auto Mode (Karpenter v1) the annotation:
+#   * keeps the node out of consolidation entirely;
+#   * makes drift (a new Auto Mode AMI, roughly weekly), expiration
+#     (expireAfter) and a deleted NodeClaim wait for the pod during the drain,
+#     but only up to the NodePool's terminationGracePeriod (Auto Mode default
+#     24h): then the pod is deleted anyway, job or no job. Restart it yourself
+#     while idle inside that window to choose the moment;
+#   * does nothing against a node failure, node auto repair, a spot
+#     interruption, or a deploy (Recreate, see strategy above).
+# Unlike a PDB (see the top of this file) it does not block a plain
+# `kubectl drain`, and it holds a node for at most terminationGracePeriod.
+podAnnotations: {}
 
 # Chrome forks renderers, zygotes and crashpad handlers. The Hetzner compose
 # file runs tini (`init: true`) so dead children are reaped; without a reaper

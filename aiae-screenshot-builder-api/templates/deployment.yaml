@@ -20,6 +20,9 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         aiae.aidigital.tech/deployment-revision: {{ .Values.deploymentRevision | quote }}
+        {{- range $key, $value := omit .Values.podAnnotations "checksum/config" "aiae.aidigital.tech/deployment-revision" }}
+        {{ $key }}: {{ $value | quote }}
+        {{- end }}
       labels:
         {{- include "aiae-screenshot-builder-api.selectorLabels" . | nindent 8 }}
     spec:
@@ -100,7 +103,12 @@ spec:
             claimName: {{ include "aiae-screenshot-builder-api.name" . }}-data
         {{- else }}
         - name: output
+          {{- if .Values.persistence.emptyDirSizeLimit }}
+          emptyDir:
+            sizeLimit: {{ .Values.persistence.emptyDirSizeLimit }}
+          {{- else }}
           emptyDir: {}
+          {{- end }}
         {{- end }}
         {{- if .Values.secretsManager.enabled }}
         - name: secrets-store
