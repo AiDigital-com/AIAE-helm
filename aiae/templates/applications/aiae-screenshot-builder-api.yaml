@@ -56,9 +56,15 @@ spec:
           # spec 247). The chart renders `emptyDir: {}` when persistence is off.
           - name: persistence.enabled
             value: "false"
-          # The emptyDir has no sizeLimit of its own in this chart; the
-          # container's ephemeral-storage limit bounds it (the kubelet counts
-          # emptyDir, writable layer and logs together and evicts the pod above it).
+          # The container's ephemeral-storage limit bounds emptyDir, writable layer
+          # and logs together (the kubelet evicts the pod above it); the emptyDir
+          # also has its own sizeLimit below it.
+          - name: persistence.emptyDirSizeLimit
+            value: {{ .Values.services.screenshotBuilderApi.emptyDirSizeLimit | quote }}
+          {{- if .Values.services.screenshotBuilderApi.doNotDisrupt }}
+          - name: podAnnotations.karpenter\.sh/do-not-disrupt
+            value: "true"
+          {{- end }}
           - name: resources.requests.ephemeral-storage
             value: {{ .Values.services.screenshotBuilderApi.ephemeralStorageRequest | quote }}
           - name: resources.limits.ephemeral-storage
