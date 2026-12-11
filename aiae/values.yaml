@@ -530,10 +530,10 @@ services:
     secretName: AIAE-PRD/aiae-screenshot-builder
     # The RDS-managed rds!db-... secret ARN of the PROD Screenshot Builder
     # database: Terraform output screenshot_builder_database_master_secret_arn
-    # after the PROD apply. REQUIRED before enabling: the chart always injects
-    # POSTGRES_USER / POSTGRES_PASSWORD from it into the container and the
-    # Alembic PreSync Job.
-    databaseCredentialsSecretArn: "TODO-operator: terraform output screenshot_builder_database_master_secret_arn (PROD)"
+    # after the PROD apply (AIAE-aws-infra #17, applied 2026-12-11). REQUIRED
+    # before enabling: the chart always injects POSTGRES_USER / POSTGRES_PASSWORD
+    # from it into the container and the Alembic PreSync Job.
+    databaseCredentialsSecretArn: arn:aws:secretsmanager:us-east-1:125093118532:secret:rds!db-1a55dbf6-258c-4ee7-ba41-2657bae810a4-VOQ7WB
     # One headful Chrome + Xvfb + LibreOffice, one job at a time, as on DEV.
     # The limit covers the 2Gi memory-backed /dev/shm on top of the process
     # memory. One replica is fixed by the application template, not here.
@@ -582,7 +582,7 @@ services:
       # an open product decision (spec 253 §5). Unset = off.
       # Spec 246: on a refused login the service re-reads the rotated password
       # from this secret. The same ARN as databaseCredentialsSecretArn above.
-      POSTGRES_SECRET_ARN: "TODO-operator: same ARN as databaseCredentialsSecretArn"
+      POSTGRES_SECRET_ARN: arn:aws:secretsmanager:us-east-1:125093118532:secret:rds!db-1a55dbf6-258c-4ee7-ba41-2657bae810a4-VOQ7WB
       # ── Operational Hub calls ────────────────────────────────────────────
       # The person's own Clerk JWT plus the Hub's ES256 X-Hub-Assertion. The
       # public half of the Hub's PROD SCREENSHOTS key is HUB_ASSERTION_PUBLIC_KEY
