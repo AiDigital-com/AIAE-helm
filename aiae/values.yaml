@@ -83,7 +83,7 @@ source:
   # empty targetRevision would make Argo read AIAE-helm-versions HEAD, which
   # may hold a DEV snapshot tag that does not exist in the PROD ECR. Never read
   # while services.screenshotBuilderApi.enabled is false.
-  screenshotBuilderVersionsRevision: "TODO-written-by-release-prod.yml"
+  screenshotBuilderVersionsRevision: "d2888e4d0fd74e57104263b5b1dd4652b36eabe2"
 services:
   operationalHubApi:
     enabled: true
