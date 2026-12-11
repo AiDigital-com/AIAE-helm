@@ -53,7 +53,7 @@ source:
   screenshotBuilderChartRevision: "b576623b7261bc87ea6f73e3825d125a617b4f72"
   # Updated by the AIAE-screenshot-report-builder DEV workflow on every
   # deployment. Same rule: never read while the application is disabled.
-  screenshotBuilderVersionsRevision: "b125b59f18a27be752265d4cff1c585e55261daa"
+  screenshotBuilderVersionsRevision: "6a4517006f67ccf90d0a08f18c0526cf2a90017a"
 services:
   operationalHubApi:
     enabled: true
