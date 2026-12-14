@@ -121,6 +121,21 @@ services:
       # the same bucket as Screenshot builder's HUB_S3_BUCKET below. No region:
       # the IRSA webhook supplies it, as for the Hub's other AWS calls.
       SCREENSHOTS_S3_BUCKET: aiae-screenshot-builder-dev-runs-496336474487
+      # Native client dashboards (PDI_312). Each campaign's dashboard data is one
+      # BigQuery table in the shared dashboard dataset; every environment names
+      # its tables with its own prefix so DEV never overwrites PROD's (unset, the
+      # Hub writes native_dash_local_ tables, which is only right on a laptop).
+      BIGQUERY_DASHBOARD_TABLE_PREFIX: native_dash_dev_
+      # Sites allowed to frame the public embed pages (/embed/**), space-separated.
+      # TODO(PDI_312): add Elevate's DEV address once the Elevate team confirms it;
+      # until then only the Hub itself may frame them. CloudFront's /embed/* headers
+      # policy (AIAE-aws-infra) carries the same list for the page itself.
+      OPH_SECURITY_CSP_EMBED_FRAME_ANCESTORS: "'self'"
+      # BI-built dashboards are static bundles the Hub serves from /bi-bundles/**
+      # on its own address (see the ingress path in the Application template).
+      # Both values are that address; they must stay equal.
+      DASHBOARDS_BI_BUNDLE_BASE_URL: "https://dfjozbcz9mj59.cloudfront.net"
+      OPH_SECURITY_CSP_BI_BUNDLE_ORIGIN: "https://dfjozbcz9mj59.cloudfront.net"
   aiaeOnboardingApi:
     enabled: true
     imageRepository: 496336474487.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/onboarding-platform-application
