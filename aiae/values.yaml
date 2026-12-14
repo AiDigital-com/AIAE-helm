@@ -45,7 +45,12 @@ source:
   # not the PRESENTATIONS one). Present in that secret since 2026-12-11 and
   # checked to pair with HUB_ASSERTION_PUBLIC_KEY in
   # AIAE-PRD/aiae-screenshot-builder; a missing key would fail the whole mount.
-  chartRevision: "c65b5eaac3415f1eff7d6d87a593d2d57d001a9f"
+  # Raised 2026-12-14 to c7ae3aa (AIAE-helm #16): the chart also mounts
+  # EMBED_SIGNING_SECRET from AIAE-PRD/operational-hub (present there since
+  # 2026-12-14), which signs native dashboard embed links (PDI_312). The Hub
+  # image with native dashboards refuses to start without it; nothing else in
+  # operational-hub-api/ changed in that range.
+  chartRevision: "c7ae3aa0475363e13089fcff6b7cad5bd558b46c"
   operationalHubVersionsRevision: "071d07333097169ecc10010354d31fde639798f9"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
