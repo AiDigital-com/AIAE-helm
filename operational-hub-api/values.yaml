@@ -68,6 +68,12 @@ secretEnv:
   # longer mounted, so this key is required: without it the Hub refuses to start
   # with PRESENTATIONS_MODE=http.
   PRESENTATIONS_ASSERTION_PRIVATE_KEY: PRESENTATIONS_ASSERTION_PRIVATE_KEY
+  # HMAC key the Hub signs and checks native dashboard embed links with (the
+  # links clients open inside Elevate). At least 32 characters, random, different
+  # per environment, and only the Hub holds it. Required: with a blank value the
+  # Hub refuses to start. Rotating it stops every embed link in the environment,
+  # so only rotate it if the secret itself has leaked.
+  EMBED_SIGNING_SECRET: EMBED_SIGNING_SECRET
 
 secretsManager:
   enabled: true
@@ -92,6 +98,10 @@ secretsManager:
     # Must exist in the environment's operational-hub secret BEFORE an environment
     # pins a chart revision with this line, for the same reason.
     - PRESENTATIONS_ASSERTION_PRIVATE_KEY
+    # Must exist in the environment's operational-hub secret BEFORE an environment
+    # pins a chart revision with this line, for the same reason; the Hub also
+    # refuses to start without it.
+    - EMBED_SIGNING_SECRET
     # Credentials for the PostgreSQL metrics exporter. It is a separate pod and
     # cannot recover from a rotation the way the application can: it builds its
     # connection string once, at startup, from environment variables, and has no
