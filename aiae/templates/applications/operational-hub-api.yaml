@@ -59,6 +59,12 @@ spec:
             value: /actuator/health
           - name: ingress.hosts[0].paths[1].pathType
             value: Prefix
+          # Static BI dashboard bundles (native dashboards, PDI_312): served by the
+          # Hub itself, framed by the Hub and by the public embed pages.
+          - name: ingress.hosts[0].paths[2].path
+            value: /bi-bundles
+          - name: ingress.hosts[0].paths[2].pathType
+            value: Prefix
           - name: ingress.annotations.alb\.ingress\.kubernetes\.io/scheme
             value: internet-facing
           - name: ingress.annotations.alb\.ingress\.kubernetes\.io/target-type
