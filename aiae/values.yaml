@@ -160,6 +160,22 @@ services:
       # (Terraform output screenshot_builder_runs_bucket). No region: the IRSA
       # webhook supplies it.
       SCREENSHOTS_S3_BUCKET: aiae-screenshot-builder-prod-runs-125093118532
+      # Native client dashboards (PDI_312). Each campaign's dashboard data is one
+      # BigQuery table in the shared dashboard dataset; every environment names
+      # its tables with its own prefix so PROD's are never overwritten by DEV's
+      # (unset, the Hub writes native_dash_local_ tables, only right on a laptop).
+      BIGQUERY_DASHBOARD_TABLE_PREFIX: native_dash_prod_
+      # Sites allowed to frame the public embed pages (/embed/**), space-separated:
+      # the Hub itself and Elevate, where clients open their dashboards.
+      # CloudFront's /embed/* headers policy (AIAE-aws-infra, embed_frame_ancestors
+      # in env/prod.tfvars) carries the same list for the page itself; keep the
+      # two equal.
+      OPH_SECURITY_CSP_EMBED_FRAME_ANCESTORS: "'self' https://elevate.aidigital.com"
+      # BI-built dashboards are static bundles the Hub serves from /bi-bundles/**
+      # on its own address (see the ingress path in the Application template).
+      # Both values are that address; they must stay equal.
+      DASHBOARDS_BI_BUNDLE_BASE_URL: "https://aiae-operational-hub.aidigital.tech"
+      OPH_SECURITY_CSP_BI_BUNDLE_ORIGIN: "https://aiae-operational-hub.aidigital.tech"
   aiaeOnboardingApi:
     enabled: true
     imageRepository: 125093118532.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/onboarding-platform-application
