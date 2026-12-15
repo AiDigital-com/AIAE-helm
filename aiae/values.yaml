@@ -181,6 +181,12 @@ services:
       # Both values are that address; they must stay equal.
       DASHBOARDS_BI_BUNDLE_BASE_URL: "https://aiae-operational-hub.aidigital.tech"
       OPH_SECURITY_CSP_BI_BUNDLE_ORIGIN: "https://aiae-operational-hub.aidigital.tech"
+      # Who may upload BI-built dashboard versions to this environment, as
+      # <name>:<sha256 of the token>, comma-separated. Only hashes live here; the
+      # token itself is held by the BI team (made with `nd-bi token`, one per
+      # environment, so a PROD token works nowhere else). To revoke one, remove
+      # its entry. Empty means nobody can upload.
+      DASHBOARDS_BI_UPLOAD_TOKENS: "bi-team-prod:628e6a1be95674e80392819ce58c5cb562d0cea516addf86d678c9ac3cdfd44f"
   aiaeOnboardingApi:
     enabled: true
     imageRepository: 125093118532.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/onboarding-platform-application
