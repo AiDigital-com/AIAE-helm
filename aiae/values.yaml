@@ -141,6 +141,12 @@ services:
       # Both values are that address; they must stay equal.
       DASHBOARDS_BI_BUNDLE_BASE_URL: "https://dfjozbcz9mj59.cloudfront.net"
       OPH_SECURITY_CSP_BI_BUNDLE_ORIGIN: "https://dfjozbcz9mj59.cloudfront.net"
+      # Who may upload BI-built dashboard versions to this environment, as
+      # <name>:<sha256 of the token>, comma-separated. Only hashes live here; the
+      # token itself is held by the BI team (made with `nd-bi token`, one per
+      # environment, so a DEV token works nowhere else). To revoke one, remove
+      # its entry. Empty means nobody can upload.
+      DASHBOARDS_BI_UPLOAD_TOKENS: "bi-team-dev:6b501ab08f4dd3a2c3508f073693f823d2bac2679d803a47b83408328d81ea06"
   aiaeOnboardingApi:
     enabled: true
     imageRepository: 496336474487.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/onboarding-platform-application
