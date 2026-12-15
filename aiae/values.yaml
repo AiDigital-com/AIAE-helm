@@ -22,7 +22,7 @@ source:
   # image with native dashboards refuses to start without it; nothing else in
   # operational-hub-api/ changed in that range.
   chartRevision: "c7ae3aa0475363e13089fcff6b7cad5bd558b46c"
-  operationalHubVersionsRevision: "e364cc709d8357778ca7cfa09473784dc92629e5"
+  operationalHubVersionsRevision: "4727aa477709dbaede11919fb6af3c80c74d6112"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
   aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
