@@ -74,6 +74,13 @@ secretEnv:
   # Hub refuses to start. Rotating it stops every embed link in the environment,
   # so only rotate it if the secret itself has leaked.
   EMBED_SIGNING_SECRET: EMBED_SIGNING_SECRET
+  # Who may ask the Hub for short-lived native dashboard embed tokens: client
+  # platforms (Elevate), as comma-separated <name>:<sha256 hex of the secret>.
+  # The secret store holds only the hash; Elevate holds the secret (1Password) and
+  # sends it with HTTP Basic. List a name twice to rotate its secret without
+  # downtime. A malformed entry stops the Hub at startup; an empty value starts
+  # it but refuses every token request.
+  EMBED_PARTNER_CREDENTIALS: EMBED_PARTNER_CREDENTIALS
 
 secretsManager:
   enabled: true
@@ -102,6 +109,9 @@ secretsManager:
     # pins a chart revision with this line, for the same reason; the Hub also
     # refuses to start without it.
     - EMBED_SIGNING_SECRET
+    # Must exist in the environment's operational-hub secret BEFORE an environment
+    # pins a chart revision with this line, for the same reason.
+    - EMBED_PARTNER_CREDENTIALS
     # Credentials for the PostgreSQL metrics exporter. It is a separate pod and
     # cannot recover from a rotation the way the application can: it builds its
     # connection string once, at startup, from environment variables, and has no
