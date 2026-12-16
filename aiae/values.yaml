@@ -21,7 +21,12 @@ source:
   # 2026-12-14), which signs native dashboard embed links (PDI_312). The Hub
   # image with native dashboards refuses to start without it; nothing else in
   # operational-hub-api/ changed in that range.
-  chartRevision: "c7ae3aa0475363e13089fcff6b7cad5bd558b46c"
+  # Raised 2026-12-16 to 346838f (AIAE-helm #23): the chart also mounts
+  # EMBED_PARTNER_CREDENTIALS from AIAE-DEV/operational-hub (present there since
+  # 2026-12-16), the hashes of the credentials Elevate requests short-lived
+  # native dashboard embed tokens with. A missing key would fail the whole
+  # mount; nothing else in operational-hub-api/ changed in that range.
+  chartRevision: "346838f5b744fa317f5a8369de25434b26e2c46d"
   operationalHubVersionsRevision: "e67f49609289ffd1c37714c0ae0454d96a4346a1"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
