@@ -27,7 +27,7 @@ source:
   # native dashboard embed tokens with. A missing key would fail the whole
   # mount; nothing else in operational-hub-api/ changed in that range.
   chartRevision: "346838f5b744fa317f5a8369de25434b26e2c46d"
-  operationalHubVersionsRevision: "6711d6427219f70c69bdce1429c0eaaaa3f062c3"
+  operationalHubVersionsRevision: "d79f89358fca6cf36859c6761dfcf877a83129dc"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
   aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
