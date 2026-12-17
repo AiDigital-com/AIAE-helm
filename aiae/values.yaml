@@ -93,7 +93,15 @@ services:
       OPH_SECURITY_CORS_ALLOWED_ORIGINS: "https://dfjozbcz9mj59.cloudfront.net"
       OPH_SECURITY_CSP_FRAME_ANCESTORS: "'self' https://dfjozbcz9mj59.cloudfront.net"
       BIGQUERY_ENABLED: "true"
-      BIGQUERY_PROJECT_ID: aiae-493511
+      # PDI_334: DEV runs on data engineering's dev GCP project, a daily copy of
+      # the main one, so its adjustment saves and dashboard tables never reach
+      # PROD's. Jobs run there too: the DEV service account in
+      # AIAE-DEV/operational-hub (GOOGLE_SERVICE_ACCOUNT_JSON,
+      # dev-operational-hub@dev-aidigital) has access to that project only.
+      # BIGQUERY_DATA_PROJECT needs a Hub image with PDI_334; an older image
+      # ignores it and would query the main project with a key that cannot.
+      BIGQUERY_PROJECT_ID: dev-aidigital
+      BIGQUERY_DATA_PROJECT: dev-aidigital
       BIGQUERY_STUB_ENABLED: "false"
       BIGQUERY_LOCATION: US
       BIGQUERY_DATASET: netsuite
