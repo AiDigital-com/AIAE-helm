@@ -191,7 +191,8 @@ services:
       # token itself is held by the BI team (made with `nd-bi token`, one per
       # environment, so a PROD token works nowhere else). To revoke one, remove
       # its entry. Empty means nobody can upload.
-      DASHBOARDS_BI_UPLOAD_TOKENS: "bi-team-prod:628e6a1be95674e80392819ce58c5cb562d0cea516addf86d678c9ac3cdfd44f"
+      # bi-dashboards-prod: the bi-dashboards repository's Upload to PROD workflow (its prod environment's secret).
+      DASHBOARDS_BI_UPLOAD_TOKENS: "bi-team-prod:628e6a1be95674e80392819ce58c5cb562d0cea516addf86d678c9ac3cdfd44f,bi-dashboards-prod:c6e3a04f2ab1928690fa6cd2d11544b397faa408431eaad783c509f1fb9ad733"
   aiaeOnboardingApi:
     enabled: true
     imageRepository: 125093118532.dkr.ecr.us-east-1.amazonaws.com/aidigital.aiae-projects/onboarding-platform-application
