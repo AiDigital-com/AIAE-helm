@@ -192,3 +192,61 @@ ingress:
   annotations: {}
   hosts: []
   tls: []
+
+# The pacing MCP server (the Hub repo's mcp/ folder): its own Deployment,
+# Service, service account and secret beside the API, released with the API
+# from the same commit. Off by default. Rendered only while enabled AND an
+# image tag is pinned (the deploy workflows pin mcp.image.tag in
+# AIAE-helm-versions; a rollback to a release without the server unpins it).
+#
+# Before enabling it in an environment:
+#   * AIAE-<env>/operational-hub-mcp holds every key in mcp.secretsManager.keys;
+#   * AIAE-<env>/operational-hub holds MCP_ASSERTION_PUBLIC_KEY, the public half
+#     of MCP_ASSERTION_PRIVATE_KEY - with mcp.enabled the API mounts it, and the
+#     CSI driver fails the API's whole mount when it is missing;
+#   * the MCP role exists (Terraform enable_operational_hub_mcp).
+mcp:
+  enabled: false
+  image:
+    # Empty: the API's repository; the MCP image is its `mcp-` tag.
+    repository: ""
+    tag: ""
+    pullPolicy: IfNotPresent
+  replicaCount: 1
+  containerPort: 3900
+  service:
+    port: 80
+  serviceAccount:
+    # eks.amazonaws.com/role-arn: the Terraform output
+    # operational_hub_mcp_application_role_arn.
+    annotations: {}
+  secretsManager:
+    # The Terraform output operational_hub_mcp_secret_name.
+    awsSecretName: ""
+    # Projected as environment variables of the same name. The server refuses
+    # to start without any of them.
+    keys:
+      - MCP_ASSERTION_PRIVATE_KEY
+      - CLERK_SECRET_KEY
+      - CLERK_PUBLISHABLE_KEY
+  # Plain environment variables. Per environment:
+  #   MCP_PUBLIC_URL  the exact https URL clients connect to, ending in the
+  #                   ingress path below, e.g. https://<host>/api/mcp
+  #   HUB_BASE_URL    the API's Service inside the cluster, e.g.
+  #                   http://operational-hub-api.<namespace>.svc.cluster.local
+  #                   - never the public address: the API refuses a signed
+  #                   request that came through the load balancer.
+  config: {}
+  ingress:
+    # Routed to the MCP server ahead of the API's paths; must equal the path of
+    # MCP_PUBLIC_URL. Empty: no public route.
+    path: /api/mcp
+  probes:
+    path: /healthz
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi

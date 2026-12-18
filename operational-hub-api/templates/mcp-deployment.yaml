@@ -1,0 +1,85 @@
+{{- if include "operational-hub-api.mcpRendered" . }}
+# The pacing MCP server: AI clients (Claude) lay out a pacing's containers
+# through it. It signs every call to the API with ES256 (X-Mcp-Assertion) and
+# reaches the API through its Service inside the cluster: the API refuses a
+# signed request that came through the load balancer. Stateless, so replicas
+# need no sticky sessions.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "operational-hub-api.mcpName" . }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "operational-hub-api.mcpLabels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: {{ .Values.mcp.replicaCount }}
+  revisionHistoryLimit: 3
+  strategy:
+    {{- toYaml .Values.strategy | nindent 4 }}
+  selector:
+    matchLabels:
+      {{- include "operational-hub-api.mcpSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        aiae.aidigital.tech/deployment-revision: {{ .Values.deploymentRevision | quote }}
+      labels:
+        {{- include "operational-hub-api.mcpSelectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "operational-hub-api.mcpName" . }}
+      containers:
+        - name: mcp
+          image: "{{ .Values.mcp.image.repository | default .Values.image.repository }}:{{ .Values.mcp.image.tag }}"
+          imagePullPolicy: {{ .Values.mcp.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.mcp.containerPort }}
+              protocol: TCP
+          env:
+            - name: MCP_HOST
+              value: "0.0.0.0"
+            - name: MCP_PORT
+              value: {{ .Values.mcp.containerPort | quote }}
+            {{- range $name, $value := .Values.mcp.config }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- range $secretKey := .Values.mcp.secretsManager.keys }}
+            - name: {{ $secretKey }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "operational-hub-api.mcpName" $ }}-secret
+                  key: {{ $secretKey }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.mcp.probes.path }}
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.mcp.probes.path }}
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.mcp.resources | nindent 12 }}
+          # The CSI driver creates the Kubernetes Secret only while a pod mounts
+          # the volume.
+          volumeMounts:
+            - name: secrets-store
+              mountPath: /mnt/secrets-store
+              readOnly: true
+      volumes:
+        - name: secrets-store
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ include "operational-hub-api.mcpName" . }}-spc
+{{- end }}

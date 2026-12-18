@@ -26,6 +26,17 @@ spec:
       {{- end }}
       http:
         paths:
+          {{- if and (include "operational-hub-api.mcpRendered" $) $.Values.mcp.ingress.path }}
+          # First: the load balancer takes the first rule that matches, and the
+          # API's /api prefix would otherwise swallow /api/mcp.
+          - path: {{ $.Values.mcp.ingress.path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "operational-hub-api.mcpName" $ }}
+                port:
+                  number: {{ $.Values.mcp.service.port }}
+          {{- end }}
           {{- range $path := $host.paths }}
           - path: {{ $path.path }}
             pathType: {{ $path.pathType }}
