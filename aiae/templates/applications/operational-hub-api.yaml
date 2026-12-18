@@ -77,6 +77,19 @@ spec:
           - name: config.{{ $name }}
             value: {{ $value | quote }}
           {{- end }}
+          {{- with .Values.services.operationalHubApi.mcp }}
+          # The pacing MCP server; its image tag comes from the versions file.
+          - name: mcp.enabled
+            value: {{ .enabled | quote }}
+          - name: mcp.serviceAccount.annotations.eks\.amazonaws\.com/role-arn
+            value: {{ .iamRoleArn | quote }}
+          - name: mcp.secretsManager.awsSecretName
+            value: {{ .secretName | quote }}
+          {{- range $name, $value := .config }}
+          - name: mcp.config.{{ $name }}
+            value: {{ $value | quote }}
+          {{- end }}
+          {{- end }}
         valueFiles:
           - $versions/operational-hub-api/values.yaml
     - repoURL: {{ .Values.source.versionsRepositoryUrl | quote }}
