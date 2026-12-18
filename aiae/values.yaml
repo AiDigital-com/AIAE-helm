@@ -66,7 +66,7 @@ source:
   # the two above: raising a shared pin would re-sync a live application.
   paicingChartRevision: "01eb335bc0746d1e70cd807146e6cc6f03776057"
   # Updated by gitops-prod-deploy-manual.yml on every production release.
-  paicingVersionsRevision: "f2719d663d407a1bf7e7dd725abdb9a5faae0cb6"
+  paicingVersionsRevision: "11631026532b264d001a85424942641cf7568649"
   # Chart revision the Presentation Builder was tested against on DEV. Its own
   # key for the same reason as the ones above: raising a shared pin would
   # re-sync a live application that was never tested against the new chart.
