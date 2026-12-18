@@ -45,6 +45,16 @@ spec:
                   name: {{ include "operational-hub-api.secretName" $ }}
                   key: {{ $secretKey }}
             {{- end }}
+            {{- if .Values.mcp.enabled }}
+            # The public half of the MCP server's signing key: the API checks
+            # X-Mcp-Assertion with it. Mounted only where the MCP server is on,
+            # so an environment whose secret lacks the key keeps starting.
+            - name: MCP_ASSERTION_PUBLIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "operational-hub-api.secretName" . }}
+                  key: MCP_ASSERTION_PUBLIC_KEY
+            {{- end }}
           startupProbe:
             httpGet:
               path: {{ .Values.probes.startupPath }}

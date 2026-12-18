@@ -1,0 +1,22 @@
+{{- if include "operational-hub-api.mcpRendered" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "operational-hub-api.mcpName" . }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "operational-hub-api.mcpLabels" . | nindent 4 }}
+  annotations:
+    # The Ingress sets the API's health check (/actuator/health/readiness) for
+    # every target group; a Service annotation takes precedence for this one.
+    alb.ingress.kubernetes.io/healthcheck-path: {{ .Values.mcp.probes.path }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.mcp.service.port }}
+      targetPort: http
+      protocol: TCP
+  selector:
+    {{- include "operational-hub-api.mcpSelectorLabels" . | nindent 4 }}
+{{- end }}
