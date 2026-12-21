@@ -41,7 +41,7 @@ source:
   # the one above: raising a shared pin would re-sync a live application.
   paicingChartRevision: "01eb335bc0746d1e70cd807146e6cc6f03776057"
   # Updated by the AIAE-paicing DEV workflow on every deployment.
-  paicingVersionsRevision: "dc94fd02ee032d5b69ffe512d7e65061546cfe0d"
+  paicingVersionsRevision: "0a0ec4c603eb59abbef89d5e04ee4d06b57924c8"
   # Chart revision the Presentation Builder was tested against. Its own key for
   # the same reason as the two above: raising a shared pin would re-sync a live
   # application that was never tested against the new chart.
