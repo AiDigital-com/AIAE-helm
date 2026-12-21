@@ -93,7 +93,7 @@ source:
   presentationBuilderChartRevision: "5ec46f5ec118ce1cdba3d956c09384d71d7c71b3"
   # Written by the Presentation Builder's production release. Never read while
   # services.presentationBuilderApi.enabled is false.
-  presentationBuilderVersionsRevision: "36c4444cb8ad511a8b51fcced57cbe7d146992fd"
+  presentationBuilderVersionsRevision: "520f3bd86b52aa5d511ecb22520cd1122963d84c"
   # Chart revision the Screenshot Report Builder runs on DEV since 2026-12-11.
   # Its own key for the same reason as the ones above. b576623 is the AIAE-helm
   # main merge of #9: on top of c65b5ea (the MPM_003 merge that added the chart,
