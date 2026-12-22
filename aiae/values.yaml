@@ -58,7 +58,7 @@ source:
   # Updated by the AIAE-presentation-builder DEV workflow on every deployment.
   # The placeholder below is never read: the child application stays disabled
   # until that workflow has written a real one.
-  presentationBuilderVersionsRevision: "c2c18244e28e36af8bd48b0ee67331e8e4a30620"
+  presentationBuilderVersionsRevision: "c1bcbae7708737ef10678cca8999b7136e60c564"
   # Chart revision the Screenshot Report Builder was tested against. Its own key
   # for the same reason as the ones above. Pinned 2026-12-09 to c65b5ea, the
   # AIAE-helm merge of MPM_003 (#4) that added the chart. Raised 2026-12-11 to
