@@ -34,12 +34,12 @@ source:
   operationalHubVersionsRevision: "97f10e029f0aad5b807232d8e73fcb3dc4ec9db4"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
-  # Raised 2026-12-23 from df9bd77 to 152eb85 (AIAE-helm #34): the chart also
+  # Raised 2026-12-23 from df9bd77 to b10b06c (AIAE-helm #34): the chart also
   # mounts BIGQUERY_CREDENTIALS_JSON from AIAE-DEV/aiae-onboarding, the
   # service-account key of the HiBob team sync enabled below. That key must be
   # in the secret before this syncs (a missing key fails the whole mount);
   # nothing else in aiae-onboarding-api/ changed in that range.
-  aiaeOnboardingChartRevision: "152eb858001dc5d2135ee7d9ce99393d905351fa"
+  aiaeOnboardingChartRevision: "b10b06ce025b8a60731b17df214e8fa91d928cd7"
   # Updated by the AIAE-onboarding-platform DEV workflow on every deployment.
   aiaeOnboardingVersionsRevision: "e2594558425aefa9d689215a808b0e508dca7348"
   # Chart revision Pacing was tested against. Its own key for the same reason as
