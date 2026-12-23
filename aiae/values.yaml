@@ -61,7 +61,7 @@ source:
   # be in the secret before this syncs (a missing key fails the whole mount);
   # nothing else in operational-hub-api/ changed in that range.
   chartRevision: "055848294a8f783e1c62afd5cecb808c054f7415"
-  operationalHubVersionsRevision: "c11078feb23e99ad31da3246ba8ffadc4f993072"
+  operationalHubVersionsRevision: "46e6c793b03dac1bbd4b3776069c68943c3f6ab6"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
   aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
