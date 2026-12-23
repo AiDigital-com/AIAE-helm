@@ -34,8 +34,13 @@ config:
 # CLERK_SECRET_KEY is deliberately absent: this backend validates Clerk JWTs
 # against the JWKS derived from the publishable key and never calls the Clerk
 # backend API. Projecting an unused secret would widen the blast radius for
-# nothing. GOOGLE_SERVICE_ACCOUNT_JSON belongs to Operational Hub's BigQuery
-# integration, which this application does not have.
+# nothing.
+#
+# BIGQUERY_CREDENTIALS_JSON is the service-account key the HiBob team sync
+# reads the employees table with (AIAE-onboarding-platform #66): the whole key
+# as one line of JSON, stored as a string. The application reads it only when
+# BIGQUERY_ENABLED=true, but the key must be in the secret before an
+# environment pins this chart revision: a missing key fails the whole mount.
 #
 # POSTGRES_USER and POSTGRES_PASSWORD are still projected as environment
 # variables, but they no longer come from this application's own secret: they
@@ -57,6 +62,7 @@ secretEnv:
   POSTGRES_PASSWORD: POSTGRES_PASSWORD
   CLERK_PUBLISHABLE_KEY: CLERK_PUBLISHABLE_KEY
   OPENAI_API_KEY: OPENAI_API_KEY
+  BIGQUERY_CREDENTIALS_JSON: BIGQUERY_CREDENTIALS_JSON
 
 secretsManager:
   enabled: true
@@ -67,6 +73,7 @@ secretsManager:
     - POSTGRES_DB
     - CLERK_PUBLISHABLE_KEY
     - OPENAI_API_KEY
+    - BIGQUERY_CREDENTIALS_JSON
 
   # The RDS-managed master user secret: the single owner of the database
   # credentials. AWS rotates it every seven days and that schedule cannot be
