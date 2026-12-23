@@ -31,7 +31,7 @@ source:
   # MCP_ASSERTION_PUBLIC_KEY from AIAE-DEV/operational-hub (present there since
   # 2026-12-18). Nothing else in operational-hub-api/ changed in that range.
   chartRevision: "055848294a8f783e1c62afd5cecb808c054f7415"
-  operationalHubVersionsRevision: "06d67b8fff9a1ce27cc13bde9626fa46faeaae3f"
+  operationalHubVersionsRevision: "7d48e4f4bc69299d12301deb4d2a158f65d1c23f"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
   aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
