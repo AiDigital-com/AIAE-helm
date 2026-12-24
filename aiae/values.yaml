@@ -66,7 +66,7 @@ source:
   # consolidation or the autoscaler removes a pod. No secret keys or other
   # operational-hub-api/ changes in that range.
   chartRevision: "273c6d6c9a2c8eaac47419a660c9e1482f605136"
-  operationalHubVersionsRevision: "46e6c793b03dac1bbd4b3776069c68943c3f6ab6"
+  operationalHubVersionsRevision: "6491df6d733a5703bcedc2faad9e8f89e18f9863"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
   aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
