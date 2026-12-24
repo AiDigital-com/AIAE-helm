@@ -36,7 +36,7 @@ source:
   # consolidation eviction cost a public embed request a 502. No secret keys or
   # other operational-hub-api/ changes in that range.
   chartRevision: "273c6d6c9a2c8eaac47419a660c9e1482f605136"
-  operationalHubVersionsRevision: "95b19b86dbf20934f141451a5ffb7b11de18b423"
+  operationalHubVersionsRevision: "07453cc131fb69f007a11c1a797633129c359c58"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
   # Raised 2026-12-23 from df9bd77 to b10b06c (AIAE-helm #34): the chart also
