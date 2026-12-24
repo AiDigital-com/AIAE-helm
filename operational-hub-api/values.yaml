@@ -177,6 +177,18 @@ podDisruptionBudget:
   enabled: true
   minAvailable: 1
 
+# How a pod stops. The load balancer keeps sending a pod new requests for a few
+# seconds after Kubernetes starts removing it, but the app (server.shutdown:
+# graceful) refuses new connections as soon as it gets SIGTERM. Without a pause
+# those requests fail with a 502 from the ALB: on 2026-12-23 at 18:55 GMT EKS
+# Auto Mode evicted a Hub pod (node consolidation, "Underutilized") and one
+# public embed request hit it. preStopSleepSeconds holds SIGTERM back until the
+# load balancer has stopped routing to the pod; the grace period covers that
+# pause plus Spring's 35 s graceful shutdown (application-eks.yml), with margin.
+shutdown:
+  preStopSleepSeconds: 15
+  terminationGracePeriodSeconds: 60
+
 probes:
   startupPath: /actuator/health/readiness
   livenessPath: /actuator/health/liveness
