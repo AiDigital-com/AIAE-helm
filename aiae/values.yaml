@@ -30,7 +30,12 @@ source:
   # MCP server (operational-hub-mcp), enabled below, and with it mounts
   # MCP_ASSERTION_PUBLIC_KEY from AIAE-DEV/operational-hub (present there since
   # 2026-12-18). Nothing else in operational-hub-api/ changed in that range.
-  chartRevision: "055848294a8f783e1c62afd5cecb808c054f7415"
+  # Raised 2026-12-24 to 273c6d6 (AIAE-helm #37): a stopping Hub pod waits 15 s
+  # (preStop sleep) before SIGTERM, so the ALB stops routing to it first, and
+  # gets 60 s to shut down. On 2026-12-23 at 18:55 GMT an EKS Auto Mode
+  # consolidation eviction cost a public embed request a 502. No secret keys or
+  # other operational-hub-api/ changes in that range.
+  chartRevision: "273c6d6c9a2c8eaac47419a660c9e1482f605136"
   operationalHubVersionsRevision: "95b19b86dbf20934f141451a5ffb7b11de18b423"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
