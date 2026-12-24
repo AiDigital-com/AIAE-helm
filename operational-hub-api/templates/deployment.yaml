@@ -26,6 +26,7 @@ spec:
         {{- include "operational-hub-api.selectorLabels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "operational-hub-api.name" . }}
+      terminationGracePeriodSeconds: {{ .Values.shutdown.terminationGracePeriodSeconds }}
       containers:
         - name: app
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -76,6 +77,14 @@ spec:
             periodSeconds: {{ .Values.probes.periodSeconds }}
             timeoutSeconds: {{ .Values.probes.timeoutSeconds }}
             failureThreshold: {{ .Values.probes.failureThreshold }}
+          {{- if gt (int .Values.shutdown.preStopSleepSeconds) 0 }}
+          # Keep serving until the load balancer has stopped routing here; see
+          # shutdown in values.yaml.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.shutdown.preStopSleepSeconds }}
+          {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
           {{- if .Values.secretsManager.enabled }}
