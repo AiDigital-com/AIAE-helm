@@ -69,7 +69,12 @@ source:
   operationalHubVersionsRevision: "6491df6d733a5703bcedc2faad9e8f89e18f9863"
   # Chart revision this application was tested against. Separate from
   # chartRevision so Operational Hub's pin is never moved by this application.
-  aiaeOnboardingChartRevision: "df9bd77192b95607d3d6d1557c4f89efde9112f0"
+  # Raised 2026-12-23 from df9bd77 to b10b06c (AIAE-helm #34): the chart also
+  # mounts BIGQUERY_CREDENTIALS_JSON from AIAE-PRD/aiae-onboarding, the
+  # service-account key of the HiBob team sync enabled below. That key must be
+  # in the secret before this syncs (a missing key fails the whole mount);
+  # nothing else in aiae-onboarding-api/ changed in that range.
+  aiaeOnboardingChartRevision: "b10b06ce025b8a60731b17df214e8fa91d928cd7"
   # Updated by release-prod.yml on every production release.
   aiaeOnboardingVersionsRevision: "9e208bf411130f7f185e465784269ad70cf286f6"
   # Chart revision Pacing was tested against. Its own key for the same reason as
@@ -275,6 +280,16 @@ services:
       STORAGE_PRESIGN_GET_EXPIRES_SECONDS: "3600"
       OPENAI_ENABLED: "true"
       YOUTUBE_ENABLED: "true"
+      # Teams follow the HiBob reporting line (AIAE-onboarding-platform #66):
+      # once a day at 11:00 UTC and on an admin's "Sync with HiBob".
+      # BIGQUERY_PROJECT_ID is the project the query job runs in, not the
+      # project of the key: the aiae-493511 service account may create jobs in
+      # silken-quasar-376417, where the HiBob employees table is, and not in
+      # its own project. With BIGQUERY_ENABLED=true the application refuses to
+      # start without the key or the project.
+      BIGQUERY_ENABLED: "true"
+      BIGQUERY_PROJECT_ID: silken-quasar-376417
+      HIBOB_SYNC_ENABLED: "true"
       USAGE_LOG_SERVICE_NAME: aiae-onboarding
       USAGE_LOG_ENVIRONMENT: prod
   paicingApi:
